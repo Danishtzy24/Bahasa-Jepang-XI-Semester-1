@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f6f5ef" />
+  <meta name="description" content="Buku materi digital Bahasa Jepang Kelas XI Semester 1 — romaji, hiragana/katakana, dan arti Indonesia. Latihan soal berfungsi." />
+  <title>Bahasa Jepang — Buku Materi</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+</head>
+<body>
+  <a class="skip" href="#workspace">Langsung ke materi</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#pilihan-bab" aria-label="Kembali ke pilihan bab">
+        <span class="brand-symbol" lang="ja">木</span>
+        <span>Bahasa Jepang<small>KELAS XI · SEMESTER 1</small></span>
+      </a>
+      <nav class="header-links" aria-label="Navigasi utama"><a href="#pilihan-bab">Pilihan bab</a><a href="#materi">Materi</a><a href="#latihan">Latihan <span aria-hidden="true">↗</span></a></nav>
+      <div class="header-controls">
+        <span id="reading-label">Bab 13</span>
+        <label for="script-mode" class="sr-only">Prioritas tulisan</label>
+        <select id="script-mode">
+          <option value="romaji">Romaji utama</option>
+          <option value="jepang">Jepang utama</option>
+        </select>
+      </div>
+    </div>
+    <div class="reading-progress" aria-hidden="true"><i id="reading-progress"></i></div>
+  </header>
+
+  <main id="main">
+    <div class="course-trail"><span><span lang="ja">日本語</span> / Buku belajar</span><span>Kelas XI <i></i> Semester 01</span></div>
+    <section class="chapter-hero" aria-labelledby="chapter-title">
+      <div class="hero-copy">
+        <div class="eyebrow" id="chapter-kicker"></div>
+        <h1 id="chapter-title"></h1>
+        <div class="hero-example">
+          <span class="example-label">CONTOH</span>
+          <p id="chapter-japanese" lang="ja"></p>
+          <p id="chapter-roman"></p>
+          <p id="chapter-meaning"></p>
+        </div>
+        <div class="hero-actions">
+          <a class="button primary" href="#materi">Baca materi <span data-icon="arrow-down"></span></a>
+          <a class="hero-practice" href="#latihan"><span data-icon="quiz"></span><span id="hero-question-count"></span></a>
+        </div>
+      </div>
+      <div class="hero-scene">
+        <span class="scene-letters" aria-hidden="true" lang="ja">学</span>
+        <div class="scene-heading"><span lang="ja">日本語のノート</span><span>CATATAN BAHASA JEPANG</span></div>
+        <img src="./assets/hero-jepang.webp" width="1200" height="509" class="hero-image"
+             alt="Ilustrasi meja belajar bahasa Jepang: buku terbuka, teh hijau, kartu hiragana, dan peta"
+             fetchpriority="high" decoding="async">
+        <div class="scene-formula"><div><small id="formula-label">POLA UTAMA</small><strong id="formula-text"></strong></div><span aria-hidden="true">↗</span></div>
+        <div class="scene-tab" id="scene-tab">JP / 13</div>
+      </div>
+    </section>
+
+    <div class="collection-heading" id="pilihan-bab">
+      <div>
+        <span class="eyebrow">JELAJAHI MATERI</span>
+        <h2>Pilih bab belajarmu<span class="heading-dot">.</span></h2>
+      </div>
+      <span class="collection-note"><span class="nav-hint">01 — 05</span> 5 bab pembelajaran</span>
+    </div>
+    <nav id="chapter-nav" aria-label="Pilihan bab Bahasa Jepang"></nav>
+
+    <div class="material-toolbar" id="materi">
+      <div class="toolbar-head">
+        <div>
+          <span class="eyebrow">ISI BAB <span id="material-number">13</span></span>
+          <h2>Ruang belajar<span class="heading-dot">.</span></h2>
+          <span class="toolbar-sub" id="toolbar-sub"></span>
+        </div>
+        <div class="toolbar-search">
+          <span class="search-icon" data-icon="search" aria-hidden="true"></span><input id="search" type="search" placeholder="Cari topik dalam bab ini…" aria-label="Cari topik dalam bab ini" autocomplete="off" />
+          <button type="button" id="search-clear" aria-label="Hapus pencarian" hidden>×</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="lesson-layout" id="workspace">
+      <aside class="toc-panel" aria-label="Daftar topik">
+        <div class="toc-head">
+          <span>PETA MATERI</span>
+          <span id="topic-position">01 / 09</span>
+        </div>
+        <div class="toc-readbar" aria-hidden="true"><i id="read-fill"></i></div>
+        <nav id="toc" aria-label="Navigasi topik"></nav>
+      </aside>
+      <div class="lesson-column">
+        <div class="mobile-topic-bar"><label for="topic-jump">LOMPAT KE TOPIK</label><select id="topic-jump" aria-label="Pilih topik materi"></select></div>
+        <div class="lesson-options">
+          <p id="search-status" role="status" aria-live="polite"></p>
+        </div>
+        <details class="chapter-overview"><summary>Ringkasan bab <span aria-hidden="true">＋</span></summary><p id="chapter-intro"></p></details>
+        <div id="lesson-content"></div>
+        <div class="search-empty" id="search-empty" hidden>
+          <p>Topik yang kamu cari tidak ditemukan di bab ini.</p>
+          <button class="button secondary" id="search-reset">Tampilkan semua</button>
+        </div>
+
+        <section id="latihan" class="quiz-section" aria-labelledby="quiz-title">
+          <div class="quiz-head">
+            <div>
+              <span class="eyebrow">LATIHAN SOAL</span>
+              <h2 id="quiz-title"></h2>
+            </div>
+            <span class="quiz-count" id="quiz-count"></span>
+          </div>
+          <button id="detail-toggle" hidden><span data-icon="expand"></span><span>Buka pembahasan</span></button>
+          <div id="quiz-workspace"></div>
+          <div class="end-actions" id="end-actions" hidden>
+            <h3 id="end-title"></h3>
+            <button class="button secondary" id="next-chapter"></button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <span class="footer-mark" lang="ja">日本語</span><p>Bahasa Jepang <span>／</span> Kelas XI · Semester 1</p><small>Romaji · Hiragana / Katakana · Arti Indonesia</small>
+    </footer>
+  </main>
+
+  <button id="back-top" aria-label="Kembali ke pilihan bab"><span data-icon="arrow-up"></span></button>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-description"></p>
+      <div class="dialog-actions">
+        <button class="button secondary" value="cancel" id="confirm-cancel">Batal</button>
+        <button class="button primary" value="ok" id="confirm-accept">Lanjutkan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
