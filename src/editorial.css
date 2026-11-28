@@ -428,3 +428,111 @@ html { scroll-padding-top: 0; }
  .map-mobile-hint { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0; font-size: 10px; color: var(--green); }
  .map-mobile-hint span { font-size: 17px; }
 }
+
+/* ════════════════════════════════════════════════════════════
+   Edition 06 — Harmony polish (green ink + orange + washi cream)
+   ════════════════════════════════════════════════════════════ */
+
+/* ── Washi paper texture, sangat halus ── */
+body {
+  background:
+    repeating-linear-gradient(0deg, #293e3505 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, #293e3503 0 1px, transparent 1px 28px),
+    var(--bg);
+}
+
+/* ── Hero: jaga kontras, perhalus detail ── */
+.chapter-hero { box-shadow: 0 24px 60px #293e3521; }
+.hero-copy h1 { color: var(--paper); }
+#chapter-title { text-shadow: 0 2px 18px #293e3560; }
+.hero-example {
+  background: #fffefa14;
+  border-left: 3px solid var(--orange);
+  border-radius: 4px 12px 12px 4px;
+  padding: 12px 16px 12px 15px;
+}
+.hero-actions .primary { box-shadow: 0 8px 20px #e679404d; }
+.hero-actions .primary:hover { transform: translateY(-2px); box-shadow: 0 12px 26px #e6794066; }
+.scene-tab {
+  background: #fffefad9; color: var(--green);
+  border: 1px solid #52745e59; font-weight: 800;
+  box-shadow: 0 4px 12px #293e3521;
+}
+.scene-formula { backdrop-filter: blur(6px); }
+.reading-progress i { background: linear-gradient(90deg, #e67940, #c95f2e); }
+
+/* ── Bab: naik kelas tapi tetap keluarga hijau ── */
+.chapter-button { transition: transform .25s cubic-bezier(.22,1,.36,1), box-shadow .25s, border-color .2s, background .2s; }
+.chapter-button:hover { transform: translateY(-3px); box-shadow: 0 12px 26px #293e351a; border-color: #9db39d; }
+.chapter-button .ch-arrow { transition: transform .25s cubic-bezier(.22,1,.36,1); }
+.chapter-button:hover .ch-arrow { transform: translate(3px, -3px); }
+.chapter-button .ch-icon { transition: transform .3s cubic-bezier(.22,1,.36,1), background .25s, color .25s, box-shadow .25s; }
+.chapter-button:hover .ch-icon { transform: scale(1.08) rotate(-4deg); }
+.chapter-button.active { box-shadow: 0 12px 28px #293e3524; }
+.chapter-button.active .ch-icon { background: linear-gradient(135deg, var(--green), var(--ink)); box-shadow: 0 6px 14px #293e3547; }
+
+/* ── Seksi Budaya: aksen oranye hangat (bukan merah) ── */
+.kind-culture {
+  background: linear-gradient(135deg, #e6794018, #e679400c);
+  color: #c95f2e; border: 1px solid #e6794038;
+}
+.kind-vocabulary, .kind-explanation, .kind-conversation { border: 1px solid #293e3512; }
+.lesson-section:has(.kind-culture) {
+  background: linear-gradient(180deg, #fffdfa, #fdf7ee);
+  border: 1px solid #e6794022; border-radius: 20px;
+  padding: 22px 22px 10px; margin-bottom: 26px;
+  box-shadow: 0 12px 30px #e679400f;
+}
+.lesson-section:has(.kind-culture) > .section-heading .section-index {
+  background: linear-gradient(135deg, #e67940, #c95f2e); color: #fff8ef;
+  box-shadow: 0 5px 12px #e6794052;
+}
+.section-index { transition: transform .25s cubic-bezier(.22,1,.36,1), background .25s, color .25s, box-shadow .25s; }
+.lesson-section:hover > .section-heading .section-index { transform: translateY(-2px) rotate(-3deg); }
+
+/* ── Kartu kata: kertas washi + aksen emas ── */
+.words-grid { gap: 10px; }
+.word-card {
+  background: #fffef9;
+  border: 1px solid #293e3510;
+  border-left: 3px solid #cfa96b;
+  border-radius: 12px;
+  box-shadow: 0 3px 10px #293e350a;
+  transition: transform .22s cubic-bezier(.22,1,.36,1), box-shadow .25s, border-left-color .2s;
+}
+.word-card:hover { transform: translateY(-3px); box-shadow: 0 10px 22px #293e351c; border-left-color: #e67940; }
+.word-card .w-j { font-weight: 700; color: var(--ink); }
+body[data-script="romaji"] .word-card .w-r { font-weight: 700; }
+body[data-script="jepang"] .word-card .w-j { font-weight: 800; }
+
+/* ── Note box: emas washi ── */
+.note-box {
+  background: linear-gradient(135deg, #fdf6e6, #fbf1da);
+  border: 1px solid #dfc184; border-left: 4px solid #c98f3c;
+  border-radius: 13px; box-shadow: 0 8px 20px #c98f3c17;
+}
+.note-box strong { color: #8a6d2a; letter-spacing: .04em; }
+
+/* ── Tabel: header hijau tinta + zebra hangat ── */
+.mini-table { border-radius: 13px; overflow: hidden; box-shadow: 0 8px 22px #293e3512; }
+.mini-table thead th {
+  background: var(--ink); color: #fff6ec; font-weight: 700;
+  letter-spacing: .05em; border: none; padding: 11px 14px;
+}
+.mini-table tbody tr:nth-child(odd) { background: #fffdf8; }
+.mini-table tbody tr:nth-child(even) { background: #f8f5ec; }
+.mini-table tbody tr { transition: background .15s; }
+.mini-table tbody tr:hover { background: #f3ead9; }
+.mini-table .t-j { font-weight: 700; color: var(--ink); }
+
+/* ── Dialogue: gelembung hijau tinta ── */
+.dialogue-box { border-radius: 16px; }
+.dialogue-box .turn .speaker {
+  background: linear-gradient(135deg, var(--green), var(--ink)); color: #f2f7ee;
+  border-radius: 8px 8px 8px 3px; box-shadow: 0 4px 10px #293e3538;
+}
+
+/* ── Pattern & contoh ── */
+.pattern-box { border-radius: 16px; box-shadow: 0 10px 26px #293e3514; }
+.pattern-part .p-j { color: var(--ink); font-weight: 700; }
+.pattern-plus { color: #e67940; font-weight: 800; }

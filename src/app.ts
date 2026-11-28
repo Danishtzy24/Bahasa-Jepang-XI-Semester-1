@@ -122,7 +122,7 @@ function renderChapters(): void {
     const active = c.id === current;
     const ss = saved.sessions[String(c.id)];
     const grade = ss?.submitted ? score(ss).value : null;
-    const iconChar = c.icon === 'cat' ? '猫' : c.icon === 'bowl' ? '食' : c.icon === 'house' ? '家' : '日';
+    const iconChar = c.icon === 'cat' ? '猫' : c.icon === 'bowl' ? '食' : c.icon === 'house' ? '家' : c.icon === 'torii' ? '文' : '日';
     return `<button class="chapter-button ${active ? 'active' : ''}" data-chapter="${c.id}" aria-pressed="${active}">
       <span class="ch-icon" lang="ja">${iconChar}</span><span class="ch-arrow" aria-hidden="true">↗</span>
       <small>BAB ${String(c.id).padStart(2, '0')}</small>
