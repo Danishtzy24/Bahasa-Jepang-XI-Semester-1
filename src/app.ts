@@ -1,684 +1,130 @@
-import { COURSE } from './content';
-import type { Block, Chapter, Course, Question, QuizSession, SavedState, Section } from './types';
-import { visualBlockHTML } from './visuals';
+import {pageMotion,contentIn,syncSegments} from './motion';
+import {CHAPTERS,MAIN_CHAPTERS,WORDS,chapterById} from './data/course';
+import type {Chapter,Section,Example,Word} from './data/course';
+import {ERAS,ERA_GROUPS,SOURCES,HISTORY_SECTIONS} from './data/history';
+import {QUESTIONS} from './data/questions';
+import {CARDS} from './cards';
+import type {Card} from './cards';
+import {quizPage,quizAction,resetQuiz} from './quiz';
+import {$,$$,esc,icon,hydrateIcons,prefs,savePrefs,shuffle,norm,asset} from './lib';
+import {hscroll,initHScroll,initLazy,lazyImg,initPageScrollbar,attachScrollbar,gcBars,moveIndicator,scrollToEl,reduced} from './ui';
 
-const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
-const $$ = <T extends HTMLElement = HTMLElement>(sel: string) => Array.from(document.querySelectorAll(sel)) as T[];
+const app=$('#app')!;
+let lastRoute='';let spy:IntersectionObserver|null=null;let cleanups:(()=>void)[]=[];let showRomaji=true;
+const image=(name:string,alt:string,eager=false)=>lazyImg(asset(`./assets/${name}.webp`),alt,'',eager);
+const chapterHref=(n:number,tab='')=>`#/bab/${n}${tab?'/'+tab:''}`;
+const label=(n:number)=>n===-1?'Sejarah Jepang':chapterById(n)?.label??'';
+const eb=(s:string)=>`<span class="eyebrow"><span class="dot"></span>${s}</span>`;
+const btn=(href:string,text:string,ic='arrow',cls='btn-ghost')=>`<a class="btn ${cls}" href="${href}">${text} ${icon(ic)}</a>`;
+const pageHead=(tag:string,title:string,desc:string)=>`<header class="page-head reveal">${eb(tag)}<h1>${title}</h1><p>${desc}</p></header>`;
+const example=(e:Example,n=0)=>`<div class="example-line"><span class="example-number">${String(n+1).padStart(2,'0')}</span><div><p class="jp" lang="ja">${esc(e.jp)}</p><p class="romaji">${esc(e.ro)}</p><p class="translation">${esc(e.id)}</p></div></div>`;
+const NAV=[{href:'#/',label:'Beranda',i:'home',match:(h:string)=>h==='#/'||h==='#'},{href:'#/materi',label:'Materi',i:'book',match:(h:string)=>/^#\/(materi|bab)/.test(h)},{href:'#/kosakata',label:'Kosakata',i:'type',match:(h:string)=>h.startsWith('#/kosakata')},{href:'#/kartu',label:'Kartu',i:'cards',match:(h:string)=>h.startsWith('#/kartu')},{href:'#/sejarah',label:'Sejarah',i:'clock',match:(h:string)=>/^#\/(sejarah|timeline)/.test(h)},{href:'#/ujian',label:'Asesmen',i:'target',match:(h:string)=>h.startsWith('#/ujian')}];
+$('#nav-links')!.innerHTML=NAV.map(n=>`<a href="${n.href}">${n.label}</a>`).join('');
+$('#tabbar')!.innerHTML=NAV.filter(n=>n.label!=='Kosakata').map(n=>`<a href="${n.href}">${icon(n.i)}<span>${n.label}</span></a>`).join('');
+function nav(){const h=location.hash||'#/';$$<HTMLAnchorElement>('#nav-links a,#tabbar a').forEach(a=>{const n=NAV.find(n=>n.href===a.getAttribute('href'));if(n?.match(h))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});moveIndicator($('#nav-links'),'a[aria-current]');moveIndicator($('#tabbar'),'a[aria-current]');}
+function theme(){const dark=document.documentElement.dataset.theme==='dark';$('#theme')!.innerHTML=icon(dark?'sun':'moon');$('#theme')!.setAttribute('aria-label',`Aktifkan mode ${dark?'terang':'gelap'}`);document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#1c1915':'#faf7f2');}
+function chapterCard(c:Chapter){return `<a class="chapter-card t-${c.tone}" href="${chapterHref(c.id)}"><div class="chapter-card-image">${image(c.image,'Ilustrasi '+c.title,true)}<span class="chapter-tag">${c.label}</span><span class="chapter-card-go">${icon('arrow')}</span></div><div class="chapter-card-copy"><span class="chapter-kana jp" lang="ja">${c.jp}</span><h3>${c.title}</h3><p>${c.intro}</p><div class="chapter-card-meta"><span>${c.sections.length} bagian</span><i></i><span>${QUESTIONS.filter(q=>q.chapter===c.id).length} soal sumber</span></div></div></a>`;}
+function home(){return `<div class="view home"><section class="hero"><div class="wrap hero-grid"><div class="hero-txt">${eb('日本語を学ぼう · Bab 13–15')}<h1>Belajar Jepang,<br>selangkah<br><em>lebih dekat.</em></h1><p class="hero-desc">Dari cerita tentang kota, kegiatan di rumah, hingga perjalanan sejarah. Pahami polanya, lalu coba sendiri.</p><div class="hero-cta">${btn('#/bab/13','Mulai belajar','arrow','btn-primary btn-lg')}${btn('#/ujian','Coba asesmen','target','btn-ghost btn-lg')}</div><ol class="steps" aria-label="Alur belajar"><li><span class="n">1</span><span><b>Ringkas</b><small>Pahami intinya</small></span></li><li><span class="n">2</span><span><b>Materi</b><small>Pelajari polanya</small></span></li><li><span class="n">3</span><span><b>Latihan</b><small>Uji pemahaman</small></span></li></ol></div><div class="hero-art"><div class="hero-orbit" aria-hidden="true"></div><div class="frame">${image('nihongo-hero','Ilustrasi AI buku belajar Jepang, pena, matcha, sakura, dan rumah tradisional',true)}</div><div class="stamp"><span class="stamp-kanji jp" lang="ja">あ</span><div><b>Satu pola, banyak cerita.</b><small>Bahasa Jepang dalam keseharian</small></div></div><div class="stamp2"><span>${icon('cards')}</span><div><b>${CARDS.length} kartu belajar</b><small>Sedikit-sedikit, jadi ingat.</small></div></div><div class="art-caption">ILLUSTRATED NOTES / 日本語 XI</div></div></div><div class="wrap"><dl class="facts"><div><dt>13—15</dt><dd>Bab utama</dd></div><div><dt>30</dt><dd>Soal dari sumber</dd></div><div><dt>${WORDS.length}</dt><dd>Kosakata & frasa</dd></div><div><dt>${CARDS.length}</dt><dd>Kartu belajar</dd></div><div><dt>15</dt><dd>Titik sejarah</dd></div></dl></div></section>
+<section class="wrap sec"><div class="sec-head"><div>${eb('Materi pilihan')}<h2>Cerita kecil dari keseharian.</h2></div><a class="text-link" href="#/materi">Semua materi ${icon('arrow')}</a></div><div class="chapter-grid">${MAIN_CHAPTERS.map(chapterCard).join('')}</div></section>
+<section class="journey-section sec"><div class="wrap"><div class="sec-head"><div>${eb('Peta belajar')}<h2>Tiga bab yang saling terhubung.</h2></div><p class="head-note">Mulai dari tempat tinggal,<br>lalu masuk ke kehidupan sehari-hari.</p></div><ol class="learning-path">${MAIN_CHAPTERS.map((c,i)=>`<li class="t-${c.tone}"><span class="path-count">0${i+1}</span><div><small>${c.label} · ${c.jp}</small><h3>${c.title}</h3><p>${c.goals.join(' · ')}</p><a class="text-link" href="${chapterHref(c.id)}">Buka ringkasan ${icon('arrow')}</a></div></li>`).join('')}</ol></div></section>
+<section class="wrap sec"><div class="sec-head"><div>${eb('Ulangi dengan cara berbeda')}<h2>Temukan cara belajarmu.</h2></div></div><div class="study-tools"><a class="study-tool t-blue" href="#/kartu"><span class="tool-icon">${icon('cards')}</span><span class="tool-index">01</span><h3>Balik. Ingat. Ulangi.</h3><p>Flashcard kosakata, pola kalimat, dan sejarah. Ulangi hanya yang belum hafal.</p><span class="text-link">Buka kartu ${icon('arrow')}</span><div class="decor-cards" aria-hidden="true"><span>あ</span><span>に</span></div></a><a class="study-tool t-teal" href="#/kosakata"><span class="tool-icon">${icon('type')}</span><span class="tool-index">02</span><h3>Satu kata, satu langkah.</h3><p>Jepang, romaji, dan arti. Cari kata yang kamu perlukan tanpa membolak-balik slide.</p><span class="text-link">Jelajahi kosakata ${icon('arrow')}</span></a><a class="study-tool t-rose" href="#/ujian"><span class="tool-icon">${icon('target')}</span><span class="tool-index">03</span><h3>Sudah sejauh apa?</h3><p>30 soal beserta kunci sumber. Pilih mode belajar atau kerjakan sebagai simulasi.</p><span class="text-link">Mulai asesmen ${icon('arrow')}</span></a></div></section>
+<section class="wrap sec"><a class="history-feature" href="#/sejarah"><div class="history-feature-image">${image('sejarah-jepang','Ilustrasi AI pagoda, jembatan, dan kota Jepang modern')}</div><div class="history-feature-copy">${eb('Lebih dari bahasa')}<h2>Kenali bahasa.<br><em>Pahami ceritanya.</em></h2><p>Telusuri Jepang dari tembikar Jōmon, zaman samurai, hingga kehidupan modern di era Reiwa.</p><span class="btn btn-primary">Jelajahi sejarah Jepang ${icon('arrow')}</span></div></a></section><section class="wrap source-banner"><span>${icon('note')}</span><p><b>Belajar dari materi yang kamu punya.</b> Disusun dari PPT Bab 13–15, PDF latihan dan kunci jawaban, serta presentasi Sejarah Jepang.</p><a class="text-link" href="#/sumber">Lihat sumber ${icon('arrow')}</a></section></div>`;}
+function hub(){return `<div class="view wrap">${pageHead('Ruang belajar','Materi pembelajaran','Pilih satu bab. Baca ringkasannya, pahami contoh kalimat, lalu kerjakan soal yang sesuai.')}<div class="chapter-grid">${MAIN_CHAPTERS.map(chapterCard).join('')}</div><a class="support-banner" href="#/bab/0">${icon('note')}<div><b>Pendukung soal: hewan peliharaan & kesukaan</b><p>Materi tambahan dari bank soal. Terpisah dari PPT Bab 13–15.</p></div>${icon('arrow')}</a><div class="hub-history">${image('sejarah-jepang','Ilustrasi sejarah Jepang')}<div>${eb('Materi pendamping')}<h2>Sejarah Jepang</h2><p>Pelajari kronologi, perubahan pemerintahan, dan warisan budaya melalui 15 titik penting.</p>${btn('#/sejarah','Buka materi sejarah')}</div></div></div>`;}
+const TRAPS:Record<number,string[]>={13:['Tempat tinggal memakai に すんでいます, bukan で.','Bedakan どこ (tempat), なに (apa), dan だれ (siapa).','Kota は hal khas が sifat です. おいしい untuk rasa makanan.'],14:['あまり dan ぜんぜん diikuti negatif ～ません dalam pola ini.','アイロンを かけます, bukan アイロンを します.','が menandai pelaku: ちちが そうじを します.'],15:['で = lokasi kegiatan; に = lokasi keberadaan.','きれい adalah adjektiva-na: きれいじゃないです.','と = daftar lengkap; や = beberapa contoh dari daftar.'],0:['Memelihara hewan: を かっています. Kesukaan: が すきです.','Benda memakai あります; makhluk hidup memakai います.','どんな menanyakan ciri/sifat, bukan tempat.']};
+const SUMMARY_GISTS:Record<number,string[]>={13:['Tempat + に すんでいます. Gunakan どこ untuk bertanya di mana.','Kota は wilayah に あります. Kenali きた・みなみ・ひがし・にし.','Kota は hal khas が sifat です. おいしい・きれい・ゆうめい.'],14:['Pelajari pasangan: さらを あらいます dan アイロンを かけます.','よく・ときどき + positif; あまり・ぜんぜん + negatif.','Orang が kegiatan を します. Tanya pelakunya dengan だれが.'],15:['Adjektiva-i: ～くないです. Adjektiva-na: ～じゃないです.','Tempat で kegiatan. Jelaskan sebab dengan ～ですから.','Tempat に benda が あります. と untuk daftar, や untuk contoh.'],0:['ねこ・いぬ・さかな・うさぎ. おとなしい = tenang/penurut.','Hewan を かっています. Hal yang disukai が すきです.','Tempat に hewan が います. Benda menggunakan あります.']};
+function chapterSummary(c:Chapter){return `<div class="rk"><section class="inti-wrap"><div class="inti-head"><span class="pill">${icon('zap')} Inti bab</span><span>Tiga kemampuan yang akan kamu kuasai</span></div><div class="inti">${c.goals.map((x,i)=>`<article class="inti-card"><div class="inti-top"><span class="i">${icon(['pin','speech','target'][i])}</span><span class="k">0${i+1}</span></div><h4>${x}</h4><p>${(SUMMARY_GISTS[c.id]??[])[i]??c.sections[0].gist}</p></article>`).join('')}</div></section><section class="blk"><header class="blk-h"><span class="hi">${icon('layers')}</span><div><h3>Pola yang perlu dibawa pulang</h3><p>Baca kalimatnya, perhatikan polanya.</p></div></header><div class="summary-examples">${c.sections.flatMap(s=>(s.examples??[]).slice(0,s.id==='frekuensi'?4:2)).filter(e=>e.jp.length<100).slice(0,10).map(example).join('')}</div></section><section class="blk"><header class="blk-h"><span class="hi">${icon('book')}</span><div><h3>Di dalam bab ini</h3><p>${c.sections.length} bagian · dari konsep sampai penerapan</p></div></header><div class="section-links">${c.sections.map((s,i)=>`<a href="${chapterHref(c.id,'materi')}/${s.id}"><span>0${i+1}</span><div><b>${s.title}</b><small>${s.gist}</small></div>${icon('arrow')}</a>`).join('')}</div></section><aside class="callout c-jebak"><div class="ci">${icon('alert')}</div><div><h4>Awas, sering tertukar</h4><ul>${TRAPS[c.id].map(t=>`<li>${t}</li>`).join('')}</ul></div></aside><div class="rk-end"><div><span class="eyebrow light">Sudah menangkap gambaran besarnya?</span><b>Sekarang, coba lebih dalam.</b><p>Pelajari penjelasan dan contoh lengkap, atau uji pemahamanmu.</p></div><div class="btns">${btn(chapterHref(c.id,'materi'),'Materi lengkap','book','btn-line')}${btn(chapterHref(c.id,'latihan'),'Latihan soal','target','btn-primary')}</div></div></div>`;}
+const SECTION_CATS:Record<string,string[]>={tinggal:['Kota'],kota:['Arah & wilayah'],khas:['Sifat kota'],pekerjaan:['Pekerjaan rumah'],frekuensi:['Frekuensi'],keluarga:['Keluarga'],ruangan:['Ruangan','Sifat ruangan'],kegiatan:['Kegiatan'],benda:['Benda di rumah'],peliharaan:['Hewan & sifat']};
+function vocabularyRows(ws:Word[]){return `<div class="word-list">${ws.map(w=>`<div class="word-row"><span class="jp" lang="ja">${esc(w.jp)}</span><span class="romaji">${esc(w.ro)}</span><span>${esc(w.id)}</span></div>`).join('')}</div>`;}
+function reader(c:Chapter){return `<div class="rd t-${c.tone}"><button class="rd-scrim" data-action="toc-close" aria-label="Tutup daftar isi"></button><aside class="rd-toc" id="reader-toc" aria-label="Daftar isi"><div class="rd-toc-in"><div class="rd-toc-head"><span><b>Daftar isi</b><small>${c.label} · ${c.sections.length} bagian</small></span><button class="rd-x" data-action="toc-close" aria-label="Tutup daftar isi">${icon('x')}</button></div><div class="rd-toc-scroll"><nav class="rd-toc-nav"><div class="grp t-${c.tone}"><a class="gl" href="${chapterHref(c.id,'materi')}"><i></i>${c.label}</a>${c.sections.map((s,i)=>`<a href="${chapterHref(c.id,'materi')}/${s.id}" data-sec="${s.id}"><span class="no">0${i+1}</span><span class="t">${s.title}</span></a>`).join('')}</div></nav></div><div class="rd-toc-foot"><span>Ukuran teks</span><div class="fs-seg" role="group" aria-label="Ukuran teks">${['s','m','l'].map(f=>`<button class="fs-${f}" data-action="fs" data-size="${f}" aria-label="Ukuran ${f==='s'?'kecil':f==='m'?'sedang':'besar'}" aria-pressed="${(prefs.fs??'m')===f}">A</button>`).join('')}</div></div></div></aside><button class="rd-bar" data-action="toc-open" aria-expanded="false" aria-controls="reader-toc">${icon('list')}<b id="reader-current">Daftar isi</b><span>${icon('down')}</span></button><div class="rd-main">${c.sections.map((s,i)=>readerSection(c,s,i)).join('')}</div></div>`;}
+function readerSection(c:Chapter,s:Section,i:number){const ws=WORDS.filter(w=>w.chapter===c.id&&SECTION_CATS[s.id]?.includes(w.category));const next=c.sections[i+1];const prev=c.sections[i-1];return `<article class="rd-sec t-${c.tone}" id="s-${s.id}" data-sec="${s.id}"><header class="rd-h"><div class="rd-kick"><span class="rd-no">${i+1}</span><span>${c.label}</span><span class="sep"></span><span>${i+1} dari ${c.sections.length}</span></div><h2>${s.title}</h2><p class="rd-date">${icon('book')} ${s.source}</p></header><div class="rd-gist"><span class="lbl">Intinya</span><p>${s.gist}</p></div><div class="rd-grid"><div class="rd-body prose">${s.html}${s.examples?.length?`<h3>Contoh & percakapan</h3><div class="lesson-examples">${s.examples.map(example).join('')}</div>`:''}${ws.length?`<details class="vocab-details"><summary>${icon('type')} Kosakata terkait <span>${ws.length} kata/frasa</span>${icon('down')}</summary><div>${vocabularyRows(ws)}</div></details>`:''}</div><aside class="rd-facts"><span class="rd-facts-h">Sekilas</span><dl><div><dt>${icon('book')} Sumber</dt><dd>${s.source}</dd></div><div><dt>${icon('bulb')} Fokus</dt><dd>${s.gist}</dd></div><div><dt>${icon('cards')} Ulangi</dt><dd><a href="#/kartu/${c.id}">Kartu ${c.label.toLowerCase()} ${icon('arrow')}</a></dd></div></dl></aside></div>${inlineCheck(s.id)}<nav class="rd-pn" aria-label="Bagian lain">${prev?`<a class="prev" href="${chapterHref(c.id,'materi')}/${prev.id}"><small>${icon('back')} Sebelumnya</small><b>${prev.title}</b></a>`:'<span></span>'}${next?`<a class="next" href="${chapterHref(c.id,'materi')}/${next.id}"><small>Berikutnya ${icon('arrow')}</small><b>${next.title}</b></a>`:`<a class="next end" href="${chapterHref(c.id,'latihan')}"><small>Selesai membaca ${icon('arrow')}</small><b>Coba latihan soal</b></a>`}</nav></article>`;}
+function chapter(n:number,tab:string,first:boolean){const c=chapterById(n);if(!c)return notFound();return `<div class="view t-${c.tone}" data-ch="${n}"><div class="wrap"><div class="chapter-switch">${hscroll(CHAPTERS.map(x=>`<a href="${chapterHref(x.id)}" class="${n===x.id?'active':''}">${x.label} ${x.id>0?`<span>${x.title}</span>`:''}</a>`).join(''),{label:'Pilih bab',controls:false})}</div><section class="ch-hero"><div class="txt"><nav class="crumbs" aria-label="Lokasi"><a href="#/materi">Materi</a>${icon('arrow')}<span>${c.label}</span></nav><div class="bignum"><span class="tagno">${c.label}</span><span>${c.goals.length} tujuan belajar</span></div><p class="chapter-jp jp" lang="ja">${c.jp}</p><h1>${c.title}</h1><p class="romaji">${c.ro}</p><p class="tagline">${c.intro}</p></div><div class="art">${image(c.image,'Ilustrasi AI '+c.title,true)}</div></section><div class="chapter-toolbar"><nav class="tabs" id="ch-tabs" aria-label="Langkah belajar">${[['ringkas','Ringkas','Poin inti'],['materi','Materi',c.sections.length+' bagian'],['latihan','Latihan',QUESTIONS.filter(q=>q.chapter===n).length+' soal']].map(([t,l,d],i)=>`<a href="${chapterHref(n,t==='ringkas'?'':t)}" aria-current="${t===tab}"><span class="st">${i+1}</span><span>${l}</span><small>${d}</small></a>`).join('')}</nav><button class="romaji-toggle" data-action="romaji" aria-pressed="${showRomaji}">${icon('type')} Romaji <span>${showRomaji?'ON':'OFF'}</span></button></div><div id="ch-body">${tab==='materi'?reader(c):tab==='latihan'?quizPage(first?n:undefined):chapterSummary(c)}</div><nav class="next-ch"><a href="#/kosakata/${n}"><small>${icon('type')} Cari arti kata</small><b>Kosakata ${c.label.toLowerCase()}</b></a><a class="n" href="#/kartu/${n}"><small>Ulangi pelan-pelan ${icon('arrow')}</small><b>Kartu hafalan</b></a></nav></div></div>`;}
 
-const STORAGE_KEY = 'materi-jepang-xi-v1';
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const CHECK_MAP:Record<string,number>={tinggal:1,letak:2,khas:5,pekerjaan:10,frekuensi:15,keluarga:14,ruangan:22,kegiatan:19,benda:20,peliharaan:27,makhluk:29};
+function inlineCheck(id:string){const no=CHECK_MAP[id];const q=QUESTIONS.find(q=>q.no===no);if(!q)return '';return `<section class="rd-cek inline-check" data-question="${no}"><header><span class="ci">${icon('target')}</span><div><b>Cek pemahaman</b><small>Soal asli nomor ${no} · pilih satu jawaban.</small></div></header><p class="inline-prompt">${esc(q.prompt).replace(/\n/g,'<br>')}</p><div class="inline-options">${q.options.map((o,i)=>`<button data-action="inline-answer" data-no="${no}" data-letter="${'ABCDE'[i]}"><span>${'ABCDE'[i]}</span><span lang="ja">${esc(o)}</span></button>`).join('')}</div><div class="inline-feedback" aria-live="polite"></div></section>`;}
+function answerInline(el:HTMLElement){const box=el.closest<HTMLElement>('.inline-check')!;if(box.classList.contains('done'))return;const q=QUESTIONS.find(q=>q.no===Number(el.dataset.no))!;box.classList.add('done');const chosen=el.dataset.letter!;$$<HTMLButtonElement>('.inline-options button',box).forEach(b=>{b.disabled=true;if(q.correct.includes(b.dataset.letter!))b.classList.add('right');else if(b.dataset.letter===chosen)b.classList.add('wrong');});box.querySelector('.inline-feedback')!.innerHTML=`<div class="answer-feedback ${q.correct.includes(chosen)?'correct':'incorrect'}"><span>${icon(q.correct.includes(chosen)?'check':'info')}</span><div><b>${q.correct.includes(chosen)?'Tepat!':'Belum tepat. Jawaban: '+q.correct.join(', ')}</b><p>${esc(q.explanation)}</p><button class="text-link" data-action="inline-reset">${icon('repeat')} Coba lagi</button></div></div>`;contentIn(box.querySelector('.answer-feedback'),'feedback');}
 
-const ICONS: Record<string, string> = {
-  'arrow-up': '<path d="M12 19V5M5 12l7-7 7 7"/>',
-  'arrow-down': '<path d="M12 5v14M19 12l-7 7-7-7"/>',
-  'arrow': '<path d="M5 12h14M12 5l7 7-7 7"/>',
-  expand: '<path d="M7 10l5 5 5-5"/>',
-  shuffle: '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
-  'check-circle': '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/>',
-  check: '<path d="M20 6L9 17l-5-5"/>',
-  close: '<path d="M18 6L6 18M6 6l12 12"/>',
-  quiz: '<path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/>',
-  search: '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>',
-};
-
-function icon(name: string): string {
-  return `<span data-icon="${name}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg></span>`;
+let vocabChapter='all',vocabCategory='all',vocabQuery='';
+function vocabFiltered(){const query=norm(vocabQuery);return WORDS.filter(w=>(vocabChapter==='all'||String(w.chapter)===vocabChapter)&&(vocabCategory==='all'||w.category===vocabCategory)&&(!query||norm(w.jp+' '+w.ro+' '+w.id).includes(query)));}
+function vocabularyPage(){return `<div class="view wrap">${pageHead('ことば · Kamus kecilmu','Setiap kata punya cerita.','Kosakata dan frasa dari materi sumber, dengan romaji dan arti bahasa Indonesia. Cari dalam ketiga bahasa.')}<div class="vocab-toolbar"><label class="input-search">${icon('search')}<input id="vocab-q" type="search" placeholder="Cari: rumah, souji, へや…" value="${esc(vocabQuery)}" aria-label="Cari kosakata"></label><label class="filter-select"><span class="sr">Filter bab</span><select id="vocab-ch"><option value="all">Semua bab</option>${CHAPTERS.map(c=>`<option value="${c.id}" ${String(c.id)===vocabChapter?'selected':''}>${c.label}</option>`).join('')}</select></label><button class="romaji-toggle" data-action="romaji" aria-pressed="${showRomaji}">${icon('type')} Romaji <span>${showRomaji?'ON':'OFF'}</span></button></div><div id="vocab-categories">${categoryFilters()}</div><div class="vocab-count" id="vocab-count"></div><div class="vocab-grid" id="vocab-results"></div><p class="micro">Romaji adalah bantuan baca. Utamakan mengenali hiragana dan katakana secara bertahap. Kosakata pendukung soal diberi label tersendiri.</p></div>`;}
+function categoryFilters(){const cats=[...new Set(WORDS.filter(w=>vocabChapter==='all'||String(w.chapter)===vocabChapter).map(w=>w.category))];return `<div class="seg">${hscroll(['all',...cats].map(c=>`<button data-action="vcat" data-category="${c}" aria-pressed="${c===vocabCategory}">${c==='all'?'Semua kategori':c}</button>`).join(''),{label:'Kategori kosakata',controls:false})}</div>`;}
+function drawVocabulary(){const ws=vocabFiltered();$('#vocab-count')!.textContent=`${ws.length} dari ${WORDS.length} kosakata & frasa`;$('#vocab-results')!.innerHTML=ws.length?ws.map(w=>`<article class="vocab-card t-${chapterById(w.chapter)!.tone}"><span class="vocab-tag">${label(w.chapter)} <i>·</i> ${w.category}</span><h2 class="jp" lang="ja">${esc(w.jp)}</h2><p class="romaji">${esc(w.ro)}</p><p class="word-meaning">${esc(w.id)}</p><a href="${chapterHref(w.chapter,'materi')}">Baca materi ${icon('arrow')}</a></article>`).join(''):`<div class="empty-state">${icon('search')}<h2>Belum ada kata yang cocok.</h2><p>Coba kata lain atau ganti filter bab/kategori.</p><button class="btn btn-ghost" data-action="vreset">Reset pencarian</button></div>`;contentIn($('#vocab-results'));syncSegments();}
+let fcChapter='all',fcType='all';let queue:Card[]=[];let fcIndex=0;let flipped=false;let unknown:Card[]=[];let known=0;
+function buildDeck(only?:Card[]){queue=only??CARDS.filter(c=>(fcChapter==='all'||String(c.chapter)===fcChapter)&&(fcType==='all'||c.type===fcType));fcIndex=0;flipped=false;unknown=[];known=0;}
+function flashcards(){if(!queue.length)buildDeck();return `<div class="view wrap">${pageHead('おぼえましょう · Kartu belajar','Sedikit diulang, lebih melekat.','Tebak artinya, balik kartu, lalu tandai pemahamanmu. Kartu yang belum hafal bisa diulang di akhir.')}<div class="fc-bar"><div class="seg">${hscroll([['all','Semua kartu'],['kosakata','Kosakata'],['pola','Pola kalimat'],['sejarah','Sejarah']].map(([id,l])=>`<button data-action="fc-type" data-type="${id}" aria-pressed="${fcType===id}">${l}</button>`).join(''),{label:'Jenis kartu',controls:false})}</div><div class="fc-tools"><label class="select"><span class="sr">Filter bab kartu</span>${icon('book')}<select id="fc-chapter"><option value="all">Semua materi</option>${[...CHAPTERS.map(c=>({id:c.id,label:c.label})),{id:-1,label:'Sejarah Jepang'}].map(c=>`<option value="${c.id}" ${String(c.id)===fcChapter?'selected':''}>${c.label}</option>`).join('')}</select></label><button class="btn btn-ghost btn-sm" data-action="fc-shuffle">${icon('shuffle')} Acak</button></div></div><div id="fc-area">${fcStage()}</div></div>`;}
+function fcStage(){if(!queue.length)return `<div class="empty-state">${icon('cards')}<h2>Tidak ada kartu untuk kombinasi ini.</h2><p>Coba pilih “Semua materi” atau jenis kartu yang berbeda.</p><button class="btn btn-primary" data-action="fc-reset">Tampilkan semua kartu</button></div>`;const c=queue[fcIndex];if(!c)return `<div class="fc-done"><span class="qz-badge">${icon('award')}</span><h2>Satu putaran selesai.</h2><p><b>${known}</b> kartu sudah hafal · <b>${unknown.length}</b> perlu diulang</p><div class="row-c">${unknown.length?`<button class="btn btn-primary" data-action="fc-retry">${icon('repeat')} Ulangi yang belum hafal</button>`:''}<button class="btn btn-ghost" data-action="fc-again">Mulai putaran baru</button></div><p class="micro">Penanda hafalan berlaku pada putaran ini saja, tidak disimpan sebagai progres permanen.</p></div>`;return `<div class="flashcard-shell"><div class="flashcard-top"><span>${label(c.chapter)}</span><span>${c.type==='pola'?'Pola kalimat':c.type==='sejarah'?'Sejarah':'Kosakata'} / ${fcIndex+1} dari ${queue.length}</span></div><button class="flashcard ${flipped?'is-flipped':''}" data-action="fc-flip" aria-label="${flipped?'Sembunyikan':'Lihat'} jawaban kartu" aria-pressed="${flipped}"><span class="flashcard-paper" aria-hidden="true"></span><span class="flashcard-face flashcard-front" aria-hidden="${flipped}"><span class="flashcard-label">${c.type==='sejarah'?'Apa yang kamu ingat tentang periode ini?':'Apa artinya?'}</span><span class="flashcard-word jp" lang="ja">${esc(c.front)}</span><span class="flashcard-hint">${icon('flip')} Ketuk untuk membalik</span></span><span class="flashcard-face flashcard-back" aria-hidden="${!flipped}"><span class="flashcard-label">${esc(c.front)}</span><span class="flashcard-translation">${esc(c.back)}</span><span class="romaji">${esc(c.ro)}</span><span class="flashcard-hint">${icon('flip')} Ketuk untuk kembali</span></span></button><div class="flashcard-source"><span>${c.source}</span><a href="${c.href}">Baca materi ${icon('arrow')}</a></div><div class="fc-actions"><button class="btn btn-no" data-action="fc-no">${icon('repeat')} Belum hafal</button><button class="btn btn-yes" data-action="fc-yes">${icon('check')} Sudah hafal</button></div><div class="fc-meta"><span>${fcIndex+1}/${queue.length}</span><div class="bar"><i style="width:${100*fcIndex/queue.length}%"></i></div><span class="kbd-hint">Spasi: balik · ← belum · → sudah</span></div></div>`;}
+function drawCard(direction=1){const area=$('#fc-area');if(!area)return;
+ const old=area.querySelector<HTMLElement>('.flashcard');
+ const box=old?.getBoundingClientRect(),host=area.getBoundingClientRect();
+ const ghost=!reduced()&&old?old.cloneNode(true) as HTMLElement:null;
+ area.innerHTML=fcStage();
+ if(ghost&&box){ghost.classList.add('fc-ghost');ghost.setAttribute('aria-hidden','true');ghost.inert=true;Object.assign(ghost.style,{position:'absolute',left:(box.left-host.left)+'px',top:(box.top-host.top)+'px',width:box.width+'px',height:box.height+'px',margin:'0',pointerEvents:'none',zIndex:'2'});area.append(ghost);const exit=ghost.animate([{opacity:1,transform:'translateX(0)'},{opacity:0,transform:`translateX(${-direction*25}px) rotate(${-direction*.5}deg)`}],{duration:210,easing:'cubic-bezier(.4,0,1,1)'});exit.finished.catch(()=>{}).finally(()=>ghost.remove());}
+ contentIn(area,'card',direction);syncSegments();
 }
+let historyFilter='all';let historyTab='materi';
+function history(timeline=false){historyTab=timeline?'timeline':'materi';return `<div class="view wrap t-blue"><section class="history-page-hero"><div>${eb('日本の歴史 · Materi pendamping')}<h1>Setiap zaman,<br>sebuah <em>perubahan.</em></h1><p>Dari masyarakat kuno, kekuasaan samurai, hingga Jepang modern. Kenali urutan dan hubungkan warisannya dengan kehidupan hari ini.</p><span class="source-label">Berdasarkan presentasi Sejarah Jepang · 14 slide</span></div><div>${image('sejarah-jepang','Ilustrasi AI perjalanan Jepang tradisional menuju modern',true)}</div></section><nav class="history-tabs" aria-label="Tampilan sejarah"><a href="#/sejarah" aria-current="${!timeline}">${icon('book')} Materi sejarah</a><a href="#/timeline" aria-current="${timeline}">${icon('clock')} Garis waktu</a></nav><div class="seg history-filters">${hscroll([{id:'all',label:'Semua periode'},...ERA_GROUPS].map(g=>`<button data-action="history-filter" data-filter="${g.id}" aria-pressed="${historyFilter===g.id}">${g.label}</button>`).join(''),{label:'Filter periode sejarah',controls:false})}</div><div id="history-content">${historyContent()}</div><div class="blk history-reflect"><header class="blk-h"><span class="hi">${icon('bulb')}</span><div><h3>Pikirkan, lalu ceritakan.</h3><p>Refleksi dari slide penutup</p></div></header><ol class="reflection-list"><li>Periode mana yang paling menarik bagimu? Mengapa?</li><li>Apa perubahan terbesar dari Edo ke Meiji?</li><li>Sebutkan dua tradisi Jepang yang masih dikenal hingga kini.</li></ol><a class="btn btn-primary" href="#/kartu/-1">${icon('cards')} Ulangi dengan kartu sejarah</a></div><p class="micro">Rentang tahun mengikuti presentasi sumber dan dapat berbeda antar-pembagian sejarah. Taishō dan Shōwa disebut dalam peta besar sumber, tetapi tidak dijelaskan sebagai bab terpisah. <a href="#/sumber">Lihat sumber</a>.</p></div>`;}
+function historyContent(){const eras=ERAS.filter(e=>historyFilter==='all'||e.group===historyFilter);return `<div class="${historyTab==='timeline'?'japan-timeline':'era-articles'}">${eras.map((e,i)=>{const group=ERA_GROUPS.find(g=>g.id===e.group)!;return `<article class="era-article t-${group.tone}" id="era-${e.id}"><div class="era-date"><span>${e.date}</span><small>${group.label}</small></div><div class="era-article-body"><span class="era-jp jp" lang="ja">${e.jp}</span><h2>${e.name}</h2><h3>${e.title}</h3><p>${e.text}</p>${historyTab==='materi'?`<aside>${icon('bulb')}<p>${e.culture}</p></aside>`:`<a class="text-link" href="#/sejarah/${e.id}">Baca selengkapnya ${icon('arrow')}</a>`}<span class="source-label">Sumber · slide ${e.slide}</span></div></article>`}).join('')}</div>`;}
+function sources(){return `<div class="view wrap">${pageHead('Transparansi materi','Dari sumbermu, untuk belajarmu.','Materi utama, bank soal, dan kunci jawaban ditata ulang agar nyaman dipelajari. Berikut asal dan catatan adaptasinya.')}<div class="source-grid">${SOURCES.map((s,i)=>`<a class="source-card" href="${asset(s.url)}" target="_blank" rel="noopener noreferrer"><span class="source-num">0${i+1}</span><span><b>${s.name}</b><small>${s.detail}</small></span>${icon('external')}</a>`).join('')}</div><section class="blk source-notes"><h2>Catatan penyusunan</h2><ul><li><strong>Cakupan:</strong> Bab 13–15 dan sejarah Jepang. Bab 16–24 di folder tidak dimasukkan.</li><li><strong>30 soal asli:</strong> nomor, opsi dan kunci dipertahankan. Spasi serta baris ditata ulang. Tiga soal pilihan kompleks (4, 18, 24) tetap mendukung lebih dari satu jawaban.</li><li><strong>Soal bergambar:</strong> cuplikan gambar dan keterangannya dari PDF dipertahankan, bukan diganti ilustrasi AI agar konteks soal tidak berubah. Keterangan “kucing abu-abu yang kalem” pada nomor 13 menjadi acuan meskipun ikon sumber berwarna kuning.</li><li><strong>Nomor 6:</strong> penulisan “Gunung Singkarang” mengikuti PDF. Jawaban C (きれい) mengikuti kunci; kata ゆうめい juga dapat mendeskripsikan gunung dalam konteks lain, sehingga konteks soal sumber perlu diperhatikan.</li><li><strong>Pendukung soal:</strong> hewan peliharaan, sifat, dan kesukaan disusun dari soal serta pembahasannya; tidak diklaim sebagai bab utama PPT 13–15.</li><li><strong>Koreksi slide:</strong> ketidaksesuaian pertanyaan pelaku di Bab 14 slide 19 dirapikan menjadi だれが しますか sesuai konteks dan rangkuman sumber.</li><li><strong>Statistik geografis:</strong> data perbandingan pada PPT Bab 13 berasal dari tahun lama, bukan statistik terkini. Website menekankan aktivitas perbandingan dan tahun sumbernya.</li><li><strong>Aktivitas kelas:</strong> instruksi survei, poster, diskusi dan refleksi diadaptasi menjadi panduan. Audio/lembar kerja yang dirujuk slide tidak ditranskripsikan atau diberi kunci rekaan.</li><li><strong>Romaji:</strong> dibantu ejaan yang konsisten; nama tempat mengikuti pelafalan Jepang. Arti dan contoh pada bagian penjelasan disusun ulang untuk belajar, bukan salinan tata letak slide.</li><li><strong>Ilustrasi:</strong> hero, ilustrasi bab, dan panorama sejarah dibuat dengan AI untuk website ini; bukan foto atau bukti sejarah.</li><li><strong>Privasi:</strong> tidak ada akun atau analitik. Tema dan ukuran teks disimpan lokal; jawaban dan hafalan hanya selama sesi/putaran.</li></ul></section><section class="blk"><h2>Fondasi desain & kode</h2><p>Diadaptasi dari shell <a href="https://github.com/Danishtzy24/Sejarah-XI-Semester-1" target="_blank" rel="noopener">Sejarah XI — Danishtzy24</a>: tipografi editorial, navigasi, komponen kartu, pembaca materi, dan mesin interaksi scroll. Warna dan konten diolah untuk Bahasa Jepang.</p></section></div>`;}
+function notFound(){return `<div class="view wrap">${pageHead('404','Halaman belum ditemukan.','Kembali ke beranda untuk melanjutkan belajar.')}<a class="btn btn-primary" href="#/">${icon('home')} Kembali ke beranda</a></div>`;}
 
-function esc(s: string): string {
-  return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+// Pencarian lintas materi, kosakata, dan sejarah. Hanya konten sumber lokal.
+type Hit={title:string;sub:string;href:string;group:string;ic:string;};
+const INDEX:Hit[]=[...NAV.map(n=>({title:n.label,sub:'Halaman belajar',href:n.href,group:'Halaman',ic:n.i})),...CHAPTERS.flatMap(c=>c.sections.map(s=>({title:s.title,sub:c.label+' · '+s.gist,href:chapterHref(c.id,'materi')+'/'+s.id,group:'Materi',ic:'book'}))),...WORDS.map(w=>({title:w.jp+' · '+w.ro,sub:w.id+' · '+label(w.chapter),href:'#/kosakata/'+w.chapter+'?q='+encodeURIComponent(w.jp),group:'Kosakata',ic:'type'})),...ERAS.map(e=>({title:e.name+' · '+e.jp,sub:e.date+' · '+e.title,href:'#/sejarah/'+e.id,group:'Sejarah',ic:'clock'}))];
+let closeSearch:(()=>void)|null=null;
+function search(){if(closeSearch)return;const previous=document.activeElement as HTMLElement;const back=document.createElement('div');back.className='pal-back';back.innerHTML=`<div class="pal" role="dialog" aria-modal="true" aria-label="Cari materi dan kosakata"><div class="pal-in">${icon('search')}<input id="global-query" type="search" autocomplete="off" placeholder="Cari kata, pola, atau zaman…"><button class="search-close" aria-label="Tutup pencarian">${icon('x')}</button></div><div class="pal-res"><div class="pal-view" id="global-results"></div></div><div class="pal-foot"><span id="global-count"></span><span>↑ ↓ pilih · Enter buka · Esc tutup</span></div></div>`;document.body.append(back);document.documentElement.classList.add('modal-open');let selected=0,hits:Hit[]=[];const input=back.querySelector<HTMLInputElement>('input')!;const out=back.querySelector<HTMLElement>('#global-results')!;let closing=false;const close=()=>{if(closing)return;closing=true;back.classList.add('is-closing');back.setAttribute('aria-hidden','true');back.inert=true;document.documentElement.classList.remove('modal-open');closeSearch=null;previous?.focus();document.removeEventListener('keydown',onKey);if(reduced())back.remove();else setTimeout(()=>back.remove(),200);};closeSearch=close;function run(){const terms=norm(input.value).split(/\s+/).filter(Boolean);hits=terms.length?INDEX.filter(h=>terms.every(t=>norm(h.title+' '+h.sub).includes(t))).slice(0,50):INDEX.filter(h=>h.group==='Halaman'||h.group==='Materi').slice(0,10);selected=0;out.innerHTML=hits.length?hits.map((h,i)=>`<a class="search-hit ${i===0?'sel':''}" href="${h.href}" data-hit="${i}"><span class="pi">${icon(h.ic)}</span><span><small>${h.group}</small><b>${esc(h.title)}</b><small>${esc(h.sub)}</small></span>${icon('arrow')}</a>`).join(''):'<div class="empty-state"><h3>Belum ada hasil.</h3><p>Coba “ni”, “rumah”, “souji”, atau “Meiji”.</p></div>';back.querySelector('#global-count')!.textContent=`${hits.length}${hits.length===50?'+':''} hasil`;}
+function onKey(e:KeyboardEvent){if(e.key==='Escape'){e.preventDefault();close();return;}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();selected=Math.max(0,Math.min(hits.length-1,selected+(e.key==='ArrowDown'?1:-1)));out.querySelectorAll('a').forEach((a,i)=>a.classList.toggle('sel',i===selected));out.querySelectorAll('a')[selected]?.scrollIntoView({block:'nearest'});}if(e.key==='Enter'&&hits[selected]){e.preventDefault();const href=hits[selected].href;close();if(location.hash===href)render(true);else location.hash=href;}if(e.key==='Tab'){const focusable=Array.from(back.querySelectorAll<HTMLElement>('input,button,a'));const first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}}
+input.addEventListener('input',run);back.addEventListener('click',e=>{if(e.target===back||(e.target as HTMLElement).closest('a,.search-close'))close();});document.addEventListener('keydown',onKey);run();requestAnimationFrame(()=>{back.classList.add('in');input.focus();});}
+function parse(){return (location.hash||'#/').replace(/^#\/?/,'').split('?')[0].split('/').filter(Boolean);}
+function render(force=false){const parts=parse();const path=parts.slice(0,3).join('/');const newPage=path!==lastRoute;const target=parts[0]==='bab'&&parts[2]==='materi'?parts[3]:parts[0]==='sejarah'?parts[1]:'';
+ if(!force&&!newPage&&target){const el=document.getElementById((parts[0]==='sejarah'?'era-':'s-')+target);if(el){scrollToEl(el);return;}}
+ const oldY=scrollY;const first=newPage;const mainChange=path!==lastRoute;
+ if(newPage)resetQuiz();
+ spy?.disconnect();cleanups.forEach(f=>f());cleanups=[];document.documentElement.classList.remove('toc-open');
+ if(parts[0]==='kosakata'&&(newPage||!force)){vocabChapter=parts[1]??'all';vocabCategory='all';vocabQuery=new URLSearchParams((location.hash.split('?')[1]??'')).get('q')??'';}
+ if(parts[0]==='kartu'&&newPage){fcChapter=parts[1]??'all';fcType='all';buildDeck();}
+ let html='';if(!parts.length)html=home();else switch(parts[0]){case 'materi':html=hub();break;case 'bab':html=chapter(Number(parts[1]),parts[2]??'ringkas',first);break;case 'kosakata':html=vocabularyPage();break;case 'kartu':html=flashcards();break;case 'sejarah':if(target)historyFilter='all';html=history();break;case 'timeline':html=history(true);break;case 'ujian':html=`<div class="view wrap t-blue">${pageHead('たしかめましょう · Asesmen','Pahami, bukan sekadar hafal.','Latihan sesuai soal dan kunci dari Drive kamu. Pilih paket yang ingin dikerjakan, lalu belajar dari pembahasannya.')}${quizPage(first?'all':undefined)}</div>`;break;case 'sumber':html=sources();break;default:html=notFound();}
+ app.innerHTML=html;lastRoute=path;gcBars();nav();hydrateIcons(app);initHScroll(app);initLazy(app);$$('.reveal',app).forEach(e=>e.classList.add('in'));$$<HTMLElement>('.table-scroll',app).forEach(e=>attachScrollbar(e,'x'));moveIndicator($('#ch-tabs'),'a[aria-current="true"]',true);
+ if(parts[0]==='kosakata')drawVocabulary();if($('.rd'))mountReader();
+ pageMotion(app,!force);
+ if(newPage&&!target)scrollTo({top:0,behavior:'instant'});else if(!newPage)scrollTo({top:oldY,behavior:'instant'});
+ if(target)requestAnimationFrame(()=>{const e=document.getElementById((parts[0]==='sejarah'?'era-':'s-')+target);if(e)scrollToEl(e);});
+ const title=parts[0]==='bab'?chapterById(Number(parts[1]))?.title:NAV.find(n=>n.href==='#/'+parts[0])?.label??(parts[0]==='sumber'?'Sumber belajar':parts[0]==='timeline'?'Garis waktu':'');document.title=(title?title+' · ':'')+'Nihongo XI';
 }
+function mountReader(){const sc=$<HTMLElement>('.rd-toc-scroll');if(sc)attachScrollbar(sc,'y');const sections=$$<HTMLElement>('.rd-sec');const setActive=(id:string)=>{$$<HTMLAnchorElement>('.rd-toc-nav a[data-sec]').forEach(a=>{a.classList.toggle('active',a.dataset.sec===id);if(a.dataset.sec===id)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');});const title=sections.find(s=>s.dataset.sec===id)?.querySelector('h2')?.textContent;const current=$('#reader-current');if(current)current.textContent=title??'Daftar isi';};spy=new IntersectionObserver(es=>{const visible=es.filter(e=>e.isIntersecting);if(visible[0])setActive((visible[0].target as HTMLElement).dataset.sec!);},{rootMargin:'-20% 0px -65% 0px'});sections.forEach(s=>spy!.observe(s));setActive(parse()[3]??sections[0]?.dataset.sec??'');}
+function closeToc(){document.documentElement.classList.remove('toc-open');$('.rd-bar')?.setAttribute('aria-expanded','false');}
+function changeRomaji(){showRomaji=!showRomaji;document.documentElement.classList.toggle('hide-romaji',!showRomaji);$$('[data-action="romaji"]').forEach(el=>{el.setAttribute('aria-pressed',String(showRomaji));el.querySelector('span')!.textContent=showRomaji?'ON':'OFF';});}
 
-function tri(o: { r?: string; j?: string; m?: string; image?: string | null }, prefix: string): string {
-  const parts: string[] = [];
-  if (o.j) parts.push(`<p class="${prefix}-j" lang="ja">${esc(o.j)}</p>`);
-  if (o.r) parts.push(`<p class="${prefix}-r">${esc(o.r)}</p>`);
-  if (o.m) parts.push(`<p class="${prefix}-m">${esc(o.m)}</p>`);
-  return parts.join('');
-}
-
-/* ── State ── */
-let current = COURSE.chapters[0].id;
-let scriptMode: 'romaji' | 'jepang' = 'romaji';
-let saved: SavedState = { version: 1, current, scriptMode, sessions: {} };
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-let searchEpoch = 0;
-let quizEpoch = 0;
-
-function load(): void {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
-    const p = JSON.parse(raw) as SavedState;
-    if (p && typeof p === 'object') {
-      saved = { version: 1, current: p.current ?? current, scriptMode: p.scriptMode ?? 'romaji', sessions: p.sessions ?? {} };
-      if (COURSE.chapters.some(c => c.id === saved.current)) current = saved.current;
-      scriptMode = saved.scriptMode === 'jepang' ? 'jepang' : 'romaji';
-    }
-  } catch { /* ignore */ }
-}
-
-function save(): void {
-  saved.current = current;
-  saved.scriptMode = scriptMode;
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch { /* ignore */ }
-}
-
-function chapter(id = current): Chapter {
-  return COURSE.chapters.find(c => c.id === id) || COURSE.chapters[0];
-}
-
-function questionMap(): Map<string, Question> {
-  return new Map(COURSE.questions.map(q => [q.id, q]));
-}
-const Q = questionMap();
-
-function session(): QuizSession | null {
-  return saved.sessions[String(current)] || null;
-}
-
-function makeSession(): void {
-  const ch = chapter();
-  const ids = [...ch.questions];
-  // shuffle order
-  for (let i = ids.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-  }
-  const options: Record<string, string[]> = {};
-  for (const id of ids) {
-    const q = Q.get(id);
-    if (!q || !q.options.length) continue;
-    const opts = q.options.map(o => o.id);
-    for (let i = opts.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [opts[i], opts[j]] = [opts[j], opts[i]];
-    }
-    options[id] = opts;
-  }
-  saved.sessions[String(current)] = { order: ids, options, answers: {}, submitted: false };
-  save();
-}
-
-function isRight(q: Question, ans: string): boolean {
-  return ans === q.correct;
-}
-
-function score(s: QuizSession) {
-  let correct = 0, blank = 0;
-  for (const id of s.order) {
-    const a = s.answers[id];
-    if (!a) blank++;
-    else if (isRight(Q.get(id)!, a)) correct++;
-  }
-  const total = s.order.length;
-  return { correct, blank, wrong: total - correct - blank, total, value: total ? Math.round((correct / total) * 100) : 0 };
-}
-
-/* ── Render: chapters ── */
-function renderChapters(): void {
-  const nav = $('#chapter-nav');
-  nav.innerHTML = COURSE.chapters.map(c => {
-    const active = c.id === current;
-    const ss = saved.sessions[String(c.id)];
-    const grade = ss?.submitted ? score(ss).value : null;
-    const iconChar = c.icon === 'cat' ? '猫' : c.icon === 'bowl' ? '食' : c.icon === 'house' ? '家' : c.icon === 'torii' ? '文' : '日';
-    return `<button class="chapter-button ${active ? 'active' : ''}" data-chapter="${c.id}" aria-pressed="${active}">
-      <span class="ch-icon" lang="ja">${iconChar}</span><span class="ch-arrow" aria-hidden="true">↗</span>
-      <small>BAB ${String(c.id).padStart(2, '0')}</small>
-      <strong>${esc(c.name)}</strong>
-      <span class="ch-meta">${c.sections.length} topik · ${c.questions.length} soal${grade !== null ? `<span class="chapter-score" aria-label="Nilai terakhir ${grade}">${grade}</span>` : ''}</span>
-    </button>`;
-  }).join('');
-}
-
-/* ── Render: hero ── */
-function renderHero(): void {
-  const c = chapter();
-  $('#chapter-kicker').textContent = `BAB ${String(c.id).padStart(2, '0')} · KELAS XI`;
-  $('#chapter-title').textContent = c.name;
-  $('#chapter-roman').textContent = c.roman;
-  $('#chapter-japanese').textContent = c.japanese;
-  $('#chapter-meaning').textContent = c.meaning;
-  $('#chapter-intro').textContent = c.overview;
-  $('#reading-label').textContent = `Bab ${c.id}`;
-  $('#material-number').textContent = String(c.id).padStart(2, '0');
-  $('#toolbar-sub').textContent = `${c.sections.length} topik · ${c.questions.length} soal latihan`;
-  $('#hero-question-count').textContent = `${c.questions.length} soal latihan`;
-  const tab = $('#scene-tab');
-  if (tab) tab.textContent = `JP / ${c.id}`;
-  // override formula line with chapter pattern hint
-  const ft = document.getElementById('formula-text');
-  if (ft) ft.textContent = c.roman;
-  const fl = document.getElementById('formula-label');
-  if (fl) fl.textContent = 'POLA UTAMA';
-}
-
-/* ── Render: blocks ── */
-function blockHTML(b: Block): string {
-  switch (b.type) {
-    case 'roommap':
-      return `<div class="block roommap-grid">${b.items.map(it =>
-        `<div class="room-card"><p class="r-j" lang="ja">${esc(it.j)}</p><p class="r-r">${esc(it.r)}</p><p class="r-m">${esc(it.m)}</p></div>`
-      ).join('')}</div>`;
-    case 'paragraphs':
-      return `<div class="block paragraphs">${b.items.map(p => `<p>${esc(p)}</p>`).join('')}</div>`;
-    case 'pattern':
-      return `<div class="block"><div class="block-label">${esc(b.label)}</div>
-        <div class="pattern-box">
-          <div class="pattern-parts">${b.parts.map((p, i) =>
-            `${i ? '<span class="pattern-plus">+</span>' : ''}
-             <div class="pattern-part"><p class="p-j" lang="ja">${esc(p.j)}</p><p class="p-r">${esc(p.r)}</p><p class="p-m">${esc(p.m)}</p></div>`
-          ).join('')}</div>
-          <div class="pattern-example">${tri(b.example, 'e')}</div>
-        </div></div>`;
-    case 'examples':
-      return `<div class="block examples-list">${b.items.map(it =>
-        `<div class="example-row">${tri(it, 'e')}</div>`
-      ).join('')}</div>`;
-    case 'words':
-      return `<div class="block words-grid">${b.items.map(it =>
-        `<div class="word-card">${tri(it, 'w')}</div>`
-      ).join('')}</div>`;
-    case 'compare':
-      return `<div class="block compare-grid">${b.columns.map(col =>
-        `<div class="compare-col"><h4>${esc(col.title)}</h4><p>${esc(col.text)}</p>
-         ${col.items.map(it => `<div class="example-row">${tri(it, 'e')}</div>`).join('')}</div>`
-      ).join('')}</div>`;
-    case 'table': {
-      const cell = (c: string | { r: string; j: string; m: string }) => {
-        if (typeof c === 'string') return `<td>${esc(c)}</td>`;
-        const bits: string[] = [];
-        if (c.j) bits.push(`<div class="t-j" lang="ja">${esc(c.j)}</div>`);
-        if (c.r) bits.push(`<div class="t-r">${esc(c.r)}</div>`);
-        if (c.m) bits.push(`<div class="t-m">${esc(c.m)}</div>`);
-        return `<td>${bits.join('')}</td>`;
-      };
-      return `<div class="block table-wrap"><table class="mini-table">
-        <thead><tr>${b.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
-        <tbody>${b.rows.map(row => `<tr>${row.map(cell).join('')}</tr>`).join('')}</tbody>
-      </table></div>`;
-    }
-    case 'note':
-      return `<div class="block note-box"><strong>${esc(b.title)}</strong><p>${esc(b.text)}</p></div>`;
-    case 'image':
-      return `<div class="block"><figure class="figure"><img src="./${b.src}" alt="${esc(b.caption)}" loading="lazy" width="640" height="400"/><figcaption>${esc(b.caption)}</figcaption></figure></div>`;
-    case 'dialogue':
-      return `<div class="block dialogue-box"><h4>${esc(b.title)}</h4>
-        ${b.turns.map(t => `<div class="turn"><span class="speaker">${esc(t.speaker)}</span>
-          <div>${tri(t, 't')}</div></div>`).join('')}
-        ${b.alternatives.length ? `<div class="dialogue-alt"><strong>Alternatif</strong><div class="examples-list">${b.alternatives.map(a => `<div class="example-row">${tri(a, 'e')}</div>`).join('')}</div></div>` : ''}
-      </div>`;
-    case 'reading':
-      return `<div class="block reading-box"><h4>${esc(b.title)}</h4>
-        ${b.items.map(it => `<div class="reading-line">${tri(it, 'r')}</div>`).join('')}</div>`;
-    case 'visual':
-      return visualBlockHTML(b.name);
-    default:
-      return '';
-  }
-}
-
-const KIND_LABEL: Record<string, string> = {
-  vocabulary: 'Kosakata',
-  explanation: 'Pola & penjelasan',
-  conversation: 'Percakapan',
-  culture: 'Budaya',
-};
-
-function sectionHTML(s: Section, index: number): string {
-  const n = String(index + 1).padStart(2, '0');
-  const hay = (s.title + ' ' + s.intro + ' ' + JSON.stringify(s.blocks)).toLowerCase();
-  return `<section class="lesson-section" id="sec-${s.id}" data-section="${s.id}" data-search="${esc(hay)}">
-    <div class="section-heading"><span class="section-index" aria-hidden="true">${n}</span><div><span class="section-kind kind-${s.kind}">${KIND_LABEL[s.kind] || s.kind}</span>
-    <h3>${esc(s.title)}</h3></div></div>
-    ${s.intro ? `<p class="section-lead">${esc(s.intro)}</p>` : ''}
-    ${s.blocks.map(blockHTML).join('')}
-  </section>`;
-}
-
-function renderLessons(): void {
-  const c = chapter();
-  $('#lesson-content').innerHTML = c.sections.map((s, i) => sectionHTML(s, i)).join('');
-  renderTOC();
-}
-
-function renderTOC(): void {
-  const c = chapter();
-  const toc = $('#toc');
-  toc.innerHTML = c.sections.map((s, i) =>
-    `<button class="toc-link" data-target="sec-${s.id}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span>${esc(s.title)}</span></button>`
-  ).join('') + `<button class="toc-link toc-quiz" data-target="latihan"><span class="n">↗</span><span>Latihan soal</span></button>`;
-  $('#topic-position').textContent = `01 / ${String(c.sections.length).padStart(2, '0')}`;
-  $('#topic-jump').innerHTML = c.sections.map((s, i) => `<option value="sec-${s.id}">${String(i + 1).padStart(2,'0')} · ${esc(s.title)}</option>`).join('') + '<option value="latihan">↗ Latihan soal</option>';
-}
-
-/* ── Quiz render ── */
-function renderQuiz(): void {
-  const c = chapter();
-  $('#quiz-title').textContent = `Latihan Bab ${String(c.id).padStart(2, '0')}.`;
-  const nObj = c.questions.filter(id => Q.get(id)?.kind === 'mcq').length;
-  const nTf = c.questions.filter(id => Q.get(id)?.kind === 'tf').length;
-  const nEs = c.questions.filter(id => Q.get(id)?.kind === 'essay').length;
-  const parts = [nObj && `${nObj} PG`, nTf && `${nTf} B/S`, nEs && `${nEs} uraian`].filter(Boolean).join(' · ');
-  $('#quiz-count').textContent = `${c.questions.length} soal · ${parts}`;
-
-  const s = session();
-  $('#detail-toggle').hidden = !s?.submitted;
-  const ws = $('#quiz-workspace');
-  if (!s) {
-    ws.innerHTML = `<div class="quiz-start">
-      <span class="quiz-start-mark" aria-hidden="true">試</span><span class="eyebrow">UJI PEMAHAMANMU</span>
-      <h3>Sekarang, giliranmu.</h3>
-      <p>${c.questions.length} soal dengan romaji dan tulisan Jepang.<br>Kerjakan, cek nilai, lalu pelajari pembahasannya.</p>
-      <div class="quiz-start-tags"><span>${icon('shuffle')}Urutan & pilihan diacak</span><span>${icon('check-circle')}Pembahasan tersedia</span></div>
-      <button class="button primary" id="quiz-start">Mulai latihan ${icon('arrow')}</button>
-    </div>`;
-    return;
-  }
-
-  const result = s.submitted ? score(s) : null;
-  ws.innerHTML = `
-    ${result ? resultHTML(result) : ''}
-    <div class="quiz-session-header">
-      <span>${s.submitted ? 'Jawaban sudah dikunci.' : 'Pilih satu jawaban pada setiap nomor. Jawaban dapat diubah sebelum dikumpulkan.'}</span>
-      <button data-restart>${icon('shuffle')}Acak ulang</button>
-    </div>
-    <div class="question-list">${s.order.map((id, i) => questionHTML(Q.get(id)!, i, s)).join('')}</div>
-    ${s.submitted
-      ? `<div class="quiz-submit-bar is-done" style="position:static;justify-content:center"><button class="button secondary" data-restart>${icon('shuffle')}Acak & coba lagi</button></div>`
-      : `<div class="quiz-submit-bar">
-          <div>
-            <p class="quiz-progress-copy" id="quiz-progress-text"></p>
-            <div class="quiz-progress-track" aria-hidden="true"><span></span></div>
-          </div>
-          <button class="button primary" id="quiz-submit">${icon('check-circle')} Kumpulkan jawaban</button>
-        </div>`}
-  `;
-  if (!s.submitted) updateProgress();
-}
-
-function resultHTML(r: { correct: number; wrong: number; blank: number; total: number; value: number }) {
-  return `<div class="quiz-result" id="quiz-result">
-    <div class="score-ring" style="--score:${r.value}" aria-label="Nilai ${r.value} dari 100">
-      <div><strong>${r.value}</strong><small>DARI 100</small></div>
-    </div>
-    <div class="result-copy">
-      <span class="eyebrow">HASIL LATIHAN</span>
-      <h3 tabindex="-1" id="result-title">${r.correct} dari ${r.total} benar · nilai ${r.value}.</h3>
-      <div class="score-breakdown">
-        <span>${r.correct} benar</span><span>${r.wrong} salah</span><span>${r.blank} kosong</span>
-      </div>
-      <p>Buka pembahasan jika diperlukan. Uraian (jika ada) dinilai mandiri dengan pedoman.</p>
-      <span class="sr-only" role="status">Nilai ${r.value} dari 100.</span>
-    </div>
-    <button class="button secondary" data-restart>${icon('shuffle')}Coba lagi</button>
-  </div>`;
-}
-
-function optionHTML(text: string): string {
-  // Format "jepang (romaji)" atau teks biasa
-  const m = text.match(/^(.+?)\s+\(([^)]+)\)$/);
-  if (m && /[\u3040-\u30ff\u4e00-\u9fff]/.test(m[1])) {
-    return `<span class="jp" lang="ja">${esc(m[1].trim())}</span><span class="ro">${esc(m[2])}</span>`;
-  }
-  return esc(text).replace(/\n/g, '<br>');
-}
-
-function promptHTML(prompt: string): string {
-  // Baris pertama sering berisi kutipan Jepang 「…」 — tampilkan sebagai kartu JP + romaji.
-  const lines = prompt.split('\n');
-  const jpMatch = lines[0].match(/「([^」]+)」/);
-  if (jpMatch && lines[1] && /^\([^)]+\)/.test(lines[1].trim())) {
-    const jp = jpMatch[1];
-    const romaji = lines[1].trim().replace(/^\(|\)$/g, '');
-    const rest = lines.slice(2).join(' ').trim() || (lines[0].replace(/「[^」]+」/, '').trim());
-    return `<span class="q-jp" lang="ja">${esc(jp)}</span><span class="q-romaji">${esc(romaji)}</span>${rest ? `<span class="q-rest">${esc(rest)}</span>` : ''}`;
-  }
-  // Fallback: deteksi kutipan Jepang + baris romaji
-  if (jpMatch) {
-    const after = lines.join(' ').replace(/「[^」]+」/, '').trim();
-    return `<span class="q-jp" lang="ja">${esc(jpMatch[1])}</span>${after ? `<span class="q-rest">${esc(after)}</span>` : ''}`;
-  }
-  return esc(prompt).replace(/\n/g, '<br>');
-}
-
-function questionHTML(q: Question, i: number, s: QuizSession): string {
-  const submitted = s.submitted;
-  const answer = s.answers[q.id] || '';
-  const isEssay = q.kind === 'essay';
-  const kindLabel = q.kind === 'mcq' ? 'PILIHAN GANDA' : q.kind === 'tf' ? 'BENAR / SALAH' : 'URAIAN';
-  const kindClass = q.kind === 'mcq' ? 'qt-mcq' : q.kind === 'tf' ? 'qt-tf' : 'qt-essay';
-
-  let feedback = '';
-  if (submitted && !isEssay) {
-    const blank = !answer;
-    const ok = !blank && isRight(q, answer);
-    feedback = `<div class="question-feedback">
-      <span class="feedback-label ${blank ? 'blank' : ok ? 'ok' : 'wrong'}">
-        ${icon(blank ? 'quiz' : ok ? 'check-circle' : 'close')}
-        ${blank ? 'Tidak dijawab' : ok ? 'Jawaban benar' : 'Jawaban kurang tepat'}
-      </span>
-      <details class="feedback-detail"><summary>Lihat pembahasan ${icon('arrow-down')}</summary>
-        <div class="detail-content">${esc(q.explanation)}</div>
-      </details>
-    </div>`;
-  } else if (submitted && isEssay) {
-    feedback = `<div class="question-feedback">
-      <span class="feedback-label blank">${icon('quiz')}Dinilai mandiri</span>
-      <details class="feedback-detail" open><summary>Pedoman penilaian ${icon('arrow-down')}</summary>
-        <div class="detail-content">${esc(q.explanation)}</div>
-      </details>
-    </div>`;
-  }
-
-  const optionsHTML = isEssay
-    ? `<textarea data-answer="${q.id}" rows="3" placeholder="Tulis jawabanmu…" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font:inherit;background:var(--bg)" ${submitted ? 'disabled' : ''}>${esc(s.answers[q.id] || '')}</textarea>`
-    : `<fieldset class="question-options" ${submitted ? 'disabled' : ''}>
-        <legend>Pilihan jawaban soal ${i + 1}</legend>
-        ${(s.options[q.id] || q.options.map(o => o.id)).map((oid, j) => {
-          const o = q.options.find(v => v.id === oid)!;
-          const correct = submitted && oid === q.correct;
-          const wrong = submitted && answer === oid && !correct;
-          const checked = answer === oid;
-          return `<label class="option ${correct ? 'is-correct' : wrong ? 'is-wrong' : ''}">
-            <input type="radio" name="answer-${q.id}" value="${oid}" data-answer="${q.id}" ${checked ? 'checked' : ''} ${submitted ? 'disabled' : ''}>
-            <span class="option-letter" aria-hidden="true">${'ABCD'[j] || '?'}</span>
-            <span class="option-text">${optionHTML(o.text)}</span>
-            ${correct || wrong ? `<span class="option-status">${icon(correct ? 'check' : 'close')}</span>` : ''}
-          </label>`;
-        }).join('')}
-      </fieldset>`;
-
-  return `<article class="question-card" id="q-${q.id}" data-question="${q.id}">
-    <div class="question-top">
-      <span class="question-counter"><b>${String(i + 1).padStart(2, '0')}</b> / ${s.order.length}</span>
-      <span class="question-id">${q.id}</span>
-      <span class="q-tag ${kindClass}">${kindLabel}</span>
-      ${q.reference ? `<span class="q-tag" style="background:var(--line);color:var(--muted)">${esc(q.reference)}</span>` : ''}
-    </div>
-    <div class="question-prompt" id="prompt-${q.id}">${promptHTML(q.prompt)}</div>
-    ${optionsHTML}
-    ${feedback}
-  </article>`;
-}
-
-function updateProgress(): void {
-  const s = session();
-  if (!s || s.submitted) return;
-  const n = s.order.filter(id => s.answers[id]).length;
-  const el = $('#quiz-progress-text');
-  if (el) el.innerHTML = `<strong>${n} / ${s.order.length}</strong> soal terjawab`;
-  const bar = $('.quiz-progress-track > span');
-  if (bar) bar.style.width = (s.order.length ? (n / s.order.length) * 100 : 0) + '%';
-}
-
-/* ── Search ── */
-function applySearch(q: string): void {
-  const epoch = ++searchEpoch;
-  const query = q.trim().toLowerCase();
-  const sections = $$('.lesson-section');
-  const clear = $('#search-clear');
-  clear.hidden = !query;
-  const status = $('#search-status');
-  const empty = $('#search-empty');
-
-  if (!query) {
-    sections.forEach(s => { s.hidden = false; });
-    status.textContent = '';
-    empty.hidden = true;
-    return;
-  }
-
-  let visible = 0;
-  for (const sec of sections) {
-    const hay = sec.getAttribute('data-search') || '';
-    const hit = hay.includes(query);
-    sec.hidden = !hit;
-    if (hit) visible++;
-  }
-  if (epoch !== searchEpoch) return;
-  status.textContent = visible ? `${visible} topik ditemukan` : '';
-  empty.hidden = visible > 0;
-}
-
-/* ── Navigation ── */
-function setChapter(id: number, scroll = true): void {
-  if (!COURSE.chapters.some(c => c.id === id)) return;
-  ++searchEpoch;
-  ++quizEpoch;
-  current = id;
-  clearTimeout(searchTimer);
-  const search = $<HTMLInputElement>('#search');
-  search.value = '';
-  $('#search-clear').hidden = true;
-  $('#search-empty').hidden = true;
-  $('#search-status').textContent = '';
-  save();
-  renderChapters();
-  renderHero();
-  renderLessons();
-  renderQuiz();
-  const end = $('#end-actions');
-  end.hidden = true;
-  if (scroll) {
-    $('.chapter-hero')?.scrollIntoView({ behavior: reduced.matches ? 'instant' : 'smooth', block: 'start' });
-  }
-}
-
-/* ── Confirm dialog ── */
-function askConfirm(title: string, desc: string, okLabel = 'Lanjutkan'): Promise<boolean> {
-  const dlg = $<HTMLDialogElement>('#confirm-dialog');
-  $('#confirm-title').textContent = title;
-  $('#confirm-description').textContent = desc;
-  $('#confirm-accept').textContent = okLabel;
-  return new Promise(resolve => {
-    const onClose = () => {
-      dlg.removeEventListener('close', onClose);
-      resolve(dlg.returnValue === 'ok');
-    };
-    dlg.addEventListener('close', onClose);
-    dlg.returnValue = '';
-    dlg.showModal();
-  });
-}
-
-/* ── Quiz actions ── */
-async function startQuiz(): Promise<void> {
-  const s = session();
-  if (s && (s.submitted || Object.keys(s.answers).length)) {
-    const ok = await askConfirm(
-      'Mulai percobaan baru?',
-      s.submitted
-        ? 'Hasil dan jawaban percobaan ini akan diganti. Soal dan pilihan akan diacak kembali.'
-        : 'Jawaban pada percobaan ini akan dihapus. Urutan soal dan pilihan akan diacak kembali.',
-      'Acak & mulai'
-    );
-    if (!ok) return;
-  }
-  makeSession();
-  renderChapters();
-  renderQuiz();
-  $('#latihan').scrollIntoView({ behavior: reduced.matches ? 'instant' : 'smooth', block: 'start' });
-  $<HTMLInputElement>('.question-card input')?.focus({ preventScroll: true });
-}
-
-async function submitQuiz(): Promise<void> {
-  const s = session();
-  if (!s || s.submitted) return;
-  const blanks = s.order.filter(id => !s.answers[id]).length;
-  if (blanks) {
-    const ok = await askConfirm(
-      `Masih ada ${blanks} soal belum dijawab.`,
-      'Jawaban kosong bernilai 0. Setelah dikumpulkan, semua jawaban dikunci. Tetap kumpulkan sekarang?',
-      'Kumpulkan'
-    );
-    if (!ok) return;
-  }
-  s.submitted = true;
-  save();
-  renderChapters();
-  renderQuiz();
-  $('#quiz-result')?.scrollIntoView({ behavior: reduced.matches ? 'instant' : 'smooth', block: 'start' });
-  $('#result-title')?.focus({ preventScroll: true });
-}
-
-async function restartQuiz(): Promise<void> {
-  const s = session();
-  if (s && (s.submitted || Object.keys(s.answers).length)) {
-    const ok = await askConfirm(
-      'Acak ulang?',
-      'Jawaban dan hasil saat ini akan diganti. Soal dan pilihan diacak kembali.',
-      'Acak & mulai'
-    );
-    if (!ok) return;
-  }
-  makeSession();
-  renderChapters();
-  renderQuiz();
-  $('#latihan').scrollIntoView({ behavior: reduced.matches ? 'instant' : 'smooth', block: 'start' });
-}
-
-/* ── Icons inject ── */
-function injectIcons(): void {
-  $$('[data-icon]').forEach(el => {
-    const name = el.getAttribute('data-icon')!;
-    if (!el.querySelector('svg')) {
-      el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
-    }
-  });
-}
-
-function updateLocation(): void {
-  const sections = $$('.lesson-section:not([hidden])');
-  const anchor = innerWidth <= 900 ? 165 : 125;
-  const quizTop = $('#latihan').getBoundingClientRect().top;
-  const atBottom = scrollY + innerHeight >= document.documentElement.scrollHeight - 3;
-  const inQuiz = quizTop <= anchor || (atBottom && quizTop < innerHeight);
-  const active = [...sections].reverse().find(el => el.getBoundingClientRect().top <= anchor) || sections[0];
-  const target = inQuiz ? 'latihan' : active?.id;
-  if (!target) return;
-  $$('.toc-link').forEach(l => l.classList.toggle('active', l.dataset.target === target));
-  $<HTMLSelectElement>('#topic-jump').value = target;
-  const c = chapter();
-  const idx = c.sections.findIndex(s => `sec-${s.id}` === target);
-  $('#topic-position').textContent = inQuiz ? 'LATIHAN' : `${String(Math.max(0, idx) + 1).padStart(2, '0')} / ${String(c.sections.length).padStart(2, '0')}`;
-}
-
-/* ── Boot ── */
-function boot(): void {
-  load();
-  document.body.setAttribute('data-script', scriptMode);
-  const sel = $<HTMLSelectElement>('#script-mode');
-  sel.value = scriptMode;
-
-  renderChapters();
-  renderHero();
-  renderLessons();
-  renderQuiz();
-  injectIcons();
-
-  // chapter nav
-  $('#chapter-nav').addEventListener('click', e => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-chapter]');
-    if (!btn) return;
-    setChapter(Number(btn.dataset.chapter));
-  });
-
-  // script mode
-  sel.addEventListener('change', () => {
-    scriptMode = sel.value === 'jepang' ? 'jepang' : 'romaji';
-    document.body.setAttribute('data-script', scriptMode);
-    save();
-  });
-
-  // search
-  $('#search').addEventListener('input', e => {
-    clearTimeout(searchTimer);
-    const v = (e.target as HTMLInputElement).value;
-    searchTimer = setTimeout(() => applySearch(v), 220);
-  });
-  $('#search-clear').addEventListener('click', () => {
-    const inp = $<HTMLInputElement>('#search');
-    inp.value = '';
-    applySearch('');
-    inp.focus();
-  });
-  $('#search-reset').addEventListener('click', () => {
-    const inp = $<HTMLInputElement>('#search');
-    inp.value = '';
-    applySearch('');
-  });
-
-  // detail toggle
-  let allOpen = false;
-  $('#detail-toggle').addEventListener('click', () => {
-    allOpen = !allOpen;
-    $$<HTMLDetailsElement>('.feedback-detail').forEach(d => { d.open = allOpen; });
-    const label = $('#detail-toggle span:last-child');
-    if (label) label.textContent = allOpen ? 'Tutup pembahasan' : 'Buka pembahasan';
-  });
-
-  // TOC
-  $('#toc').addEventListener('click', e => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-target]');
-    if (!btn) return;
-    const el = document.getElementById(btn.dataset.target!);
-    el?.scrollIntoView({ behavior: reduced.matches ? 'instant' : 'smooth', block: 'start' });
-  });
-
-  $('#topic-jump').addEventListener('change', e => {
-    document.getElementById((e.target as HTMLSelectElement).value)?.scrollIntoView({ behavior: reduced.matches ? 'instant' : 'smooth', block: 'start' });
-  });
-
-  // quiz
-  $('#quiz-workspace').addEventListener('click', e => {
-    const t = e.target as HTMLElement;
-    if (t.closest('#quiz-start')) startQuiz();
-    else if (t.closest('#quiz-submit')) submitQuiz();
-    else if (t.closest('[data-restart]')) restartQuiz();
-  });
-
-  $('#quiz-workspace').addEventListener('change', e => {
-    const input = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-answer]');
-    const s = session();
-    if (!input || !s || s.submitted) return;
-    const id = input.dataset.answer!;
-    if (!s.order.includes(id)) return;
-    if (s.options[id]?.includes(input.value)) {
-      s.answers[id] = input.value;
-      save();
-      updateProgress();
-    }
-  });
-
-  $('#quiz-workspace').addEventListener('input', e => {
-    const ta = (e.target as HTMLElement).closest<HTMLTextAreaElement>('textarea[data-answer]');
-    const s = session();
-    if (!ta || !s || s.submitted) return;
-    const id = ta.dataset.answer!;
-    s.answers[id] = ta.value;
-    save();
-    updateProgress();
-  });
-
-  // back top
-  const back = $('#back-top');
-  addEventListener('scroll', () => {
-    back.classList.toggle('show', scrollY > 500);
-    const doc = document.documentElement;
-    const max = doc.scrollHeight - innerHeight;
-    const pct = max > 0 ? (scrollY / max) * 100 : 0;
-    $('#reading-progress').style.width = pct + '%';
-    updateLocation();
-  }, { passive: true });
-  back.addEventListener('click', () => {
-    $('#pilihan-bab')?.scrollIntoView({ behavior: reduced.matches ? 'instant' : 'smooth' });
-  });
-
-  // Recalculate scrollspy after chapter renders; scroll events cover fast jumps too.
-  new MutationObserver(() => requestAnimationFrame(updateLocation)).observe($('#lesson-content'), { childList: true });
-  updateLocation();
-}
-
-document.addEventListener('DOMContentLoaded', boot);
+document.addEventListener('click',e=>{const el=(e.target as HTMLElement).closest<HTMLElement>('[data-action]');if(!el)return;const a=el.dataset.action!;if(quizAction(a,el))return;switch(a){
+case 'inline-answer':answerInline(el);break;
+case 'inline-reset':{const box=el.closest<HTMLElement>('.inline-check')!;box.classList.remove('done');$$<HTMLButtonElement>('.inline-options button',box).forEach(b=>{b.disabled=false;b.classList.remove('right','wrong');});box.querySelector('.inline-feedback')!.innerHTML='';break;}
+case 'romaji':changeRomaji();break;
+case 'toc-open':document.documentElement.classList.add('toc-open');el.setAttribute('aria-expanded','true');requestAnimationFrame(()=>$('.rd-toc-nav a.active')?.scrollIntoView({block:'nearest'}));$('.rd-x')?.focus();break;
+case 'toc-close':closeToc();$('.rd-bar')?.focus();break;
+case 'fs':{prefs.fs=el.dataset.size as typeof prefs.fs;savePrefs();document.documentElement.dataset.fs=prefs.fs;$$('[data-action="fs"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.size===prefs.fs)));break;}
+case 'vcat':vocabCategory=el.dataset.category!;$$('[data-action="vcat"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.category===vocabCategory)));drawVocabulary();break;
+case 'vreset':vocabChapter='all';vocabCategory='all';vocabQuery='';render(true);break;
+case 'fc-type':fcType=el.dataset.type!;buildDeck();$$('[data-action="fc-type"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.type===fcType)));drawCard();break;
+case 'fc-flip':flipped=!flipped;const f=$('.flashcard');f?.classList.toggle('is-flipped',flipped);f?.setAttribute('aria-pressed',String(flipped));f?.querySelector('.flashcard-front')?.setAttribute('aria-hidden',String(flipped));f?.querySelector('.flashcard-back')?.setAttribute('aria-hidden',String(!flipped));f?.setAttribute('aria-label',`${flipped?'Sembunyikan':'Lihat'} jawaban kartu`);break;
+case 'fc-no':case 'fc-yes':if(queue[fcIndex]){if(a==='fc-yes')known++;else unknown.push(queue[fcIndex]);fcIndex++;flipped=false;drawCard(a==='fc-no'?-1:1);}break;
+case 'fc-shuffle':queue=shuffle(CARDS.filter(c=>(fcChapter==='all'||String(c.chapter)===fcChapter)&&(fcType==='all'||c.type===fcType)));fcIndex=0;unknown=[];known=0;flipped=false;drawCard();break;
+case 'fc-again':buildDeck();drawCard();break;
+case 'fc-retry':buildDeck([...unknown]);drawCard();break;
+case 'fc-reset':fcChapter='all';fcType='all';buildDeck();render(true);break;
+case 'history-filter':historyFilter=el.dataset.filter!;$$('[data-action="history-filter"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===historyFilter)));$('#history-content')!.innerHTML=historyContent();contentIn($('#history-content')?.firstElementChild??null);break;
+}});
+document.addEventListener('input',e=>{const t=e.target as HTMLInputElement;if(t.id==='vocab-q'){vocabQuery=t.value;drawVocabulary();}});
+document.addEventListener('change',e=>{const t=e.target as HTMLSelectElement;if(t.id==='vocab-ch'){vocabChapter=t.value;vocabCategory='all';$('#vocab-categories')!.innerHTML=categoryFilters();initHScroll($('#vocab-categories')!);drawVocabulary();}if(t.id==='fc-chapter'){fcChapter=t.value;buildDeck();drawCard();}});
+document.addEventListener('click',e=>{if((e.target as HTMLElement).closest('.rd-toc a'))closeToc();});
+document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();search();return;}if(e.key==='Escape'){closeToc();return;}if(typing||closeSearch)return;if(e.key==='/'){e.preventDefault();search();return;}if(location.hash.startsWith('#/kartu')&&queue[fcIndex]){if(e.key===' '&&!(e.target as HTMLElement).closest('button,a')){e.preventDefault();$<HTMLButtonElement>('[data-action="fc-flip"]')?.click();}if(e.key==='ArrowLeft'){e.preventDefault();$<HTMLButtonElement>('[data-action="fc-no"]')?.click();}if(e.key==='ArrowRight'){e.preventDefault();$<HTMLButtonElement>('[data-action="fc-yes"]')?.click();}}});
+$('#open-search')!.addEventListener('click',search);$('#theme')!.addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';const apply=()=>{document.documentElement.dataset.theme=next;prefs.theme=next;savePrefs();theme();};const transition=(document as any).startViewTransition;if(transition&&!reduced()){document.documentElement.classList.add('theme-vt');const t=transition.call(document,apply);t.finished.catch(()=>{}).finally(()=>document.documentElement.classList.remove('theme-vt'));}else apply();});
+let routeTransition:any=null;
+addEventListener('hashchange',()=>{
+ closeSearch?.();
+ const next=parse().slice(0,3).join('/');
+ const vt=(document as any).startViewTransition;
+ if(next===lastRoute||reduced()||!vt){render();return;}
+ routeTransition?.skipTransition();
+ document.documentElement.classList.add('route-vt');
+ const transition=vt.call(document,()=>render());routeTransition=transition;
+ transition.finished.catch(()=>{}).finally(()=>{if(routeTransition===transition){routeTransition=null;document.documentElement.classList.remove('route-vt');}});
+});addEventListener('refresh-view',()=>render(true));addEventListener('resize',()=>{moveIndicator($('#nav-links'),'a[aria-current]',true);moveIndicator($('#tabbar'),'a[aria-current]',true);moveIndicator($('#ch-tabs'),'a[aria-current="true"]',true);if(innerWidth>980)closeToc();});addEventListener('scroll',()=>$('.nav')?.classList.toggle('scrolled',scrollY>8),{passive:true});document.fonts.ready.then(()=>nav());
+hydrateIcons();theme();initPageScrollbar();render();

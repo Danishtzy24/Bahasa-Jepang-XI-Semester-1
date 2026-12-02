@@ -1,4 +1,5 @@
 import './fonts.css';
-import './styles.css';
-import './editorial.css';
+import './shell.css';
+import './jepang.css';
+import './refinement.css';
 import './app';
