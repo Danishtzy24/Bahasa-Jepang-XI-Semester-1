@@ -1,5 +1,6 @@
-export interface Question { no: number; chapter: number; prompt: string; options: string[]; correct: string[]; explanation: string; image?: string; alt?: string; }
-const q = (no:number,chapter:number,prompt:string,options:string[],key:string,explanation:string,image?:string,alt?:string):Question => ({no,chapter,prompt,options,correct:key.split(''),explanation,image,alt});
+import {QUESTION_READINGS} from './question-readings';
+export interface Question { no: number; chapter: number; prompt: string; promptRo:string; options: string[]; optionsRo:string[]; correct: string[]; explanation: string; image?: string; alt?: string; }
+const q = (no:number,chapter:number,prompt:string,options:string[],key:string,explanation:string,image?:string,alt?:string):Question => ({no,chapter,prompt,promptRo:QUESTION_READINGS[no].prompt,options,optionsRo:QUESTION_READINGS[no].options,correct:key.split(''),explanation,image,alt});
 // Nomor, pilihan dan kunci ditranskripsi dari dua PDF pengguna. Spasi Jepang dinormalkan.
 export const QUESTIONS:Question[] = [
 q(1,13,'いま パダンに ____。',['すんでいません','すんでいました','すんでいます','すんでください','すんでもいいです'],'C','Keadaan “tinggal di” dinyatakan dengan ～に すんでいます. Karena memakai いま (sekarang), jawaban sesuai kunci adalah すんでいます: “Sekarang saya tinggal di Padang.”'),

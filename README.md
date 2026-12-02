@@ -1,6 +1,6 @@
 # Nihongo XI · Bab 13–15
 
-Website belajar Bahasa Jepang berbahasa Indonesia. Edisi revisi oranye hangat (v1.1). Dibuat dengan Vanilla TypeScript + Vite, memakai adaptasi shell Sejarah XI dari Danishtzy24.
+Website belajar Bahasa Jepang berbahasa Indonesia. Edisi revisi oranye hangat (v1.2). Dibuat dengan Vanilla TypeScript + Vite, memakai adaptasi shell Sejarah XI dari Danishtzy24.
 
 ## Cakupan
 - Bab 13: tempat tinggal, letak kota, arah, dan rekomendasi hal khas.
@@ -10,7 +10,7 @@ Website belajar Bahasa Jepang berbahasa Indonesia. Edisi revisi oranye hangat (v
 - Sejarah Jepang: 15 titik waktu, rangkuman, dan filter era.
 - 122 kosakata/frasa dan 177 flashcard kosakata, pola kalimat, dan sejarah.
 - 30 soal sesuai PDF sumber, termasuk tiga soal pilihan kompleks. Mode belajar dan simulasi, paket per bab, pembahasan, dan skor.
-- Pencarian global, romaji yang bisa disembunyikan, ukuran teks, tema terang/gelap, dan tampilan responsif.
+- Pencarian global, romaji yang selalu tampil, ukuran teks, tema terang/gelap, dan tampilan responsif.
 
 ## Membuka
 **Paling mudah:** buka `Nihongo-XI.html` langsung di browser. Gambar, font, dan dua PDF sudah tertanam; konten belajar dapat dipakai tanpa internet. Tautan Drive eksternal tetap memerlukan internet. Untuk PDF tertanam, gunakan browser penuh (bukan iframe preview yang membatasi unduhan/tab baru).
@@ -62,3 +62,8 @@ Font lokal: DM Sans, Plus Jakarta Sans, Newsreader, dan Noto Sans JP. Lisensi SI
 - Indikator navigasi/filter bergeser, respons tekan pointer/keyboard, hover kartu dan ikon, crossfade antarkartu, animasi progress kuis, serta penutupan pencarian.
 - Menghormati `prefers-reduced-motion`; tidak membutuhkan library animasi eksternal.
 - Pemeriksaan lebar 320, 390, 768, 1024, dan 1440 px pada sembilan rute utama: tidak ditemukan overflow horizontal dalam pengujian.
+
+## Bantuan baca lengkap · v1.2
+Romaji selalu terlihat untuk teks soal Jepang (termasuk bacaan nomor 30), seluruh 150 pilihan jawaban, cek pemahaman, pembahasan, materi/pola/tabel, kosakata, dan sisi depan flashcard. Teks dan kunci asli tidak diubah.
+
+`src/data/question-readings.ts` menyimpan bantuan baca eksplisit untuk 30 soal. `src/data/readings.ts` berisi indeks bantuan baca lokal untuk fragmen materi. Tidak ada permintaan ke API transliterasi saat website digunakan. Saat menambah materi baru, tambahkan bacaannya di indeks dan periksa partikel serta vokal panjangnya.

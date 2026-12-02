@@ -331,3 +331,42 @@ a:not([class]):hover { color:var(--accent); }
   .frequency>span~span { border-top:1px solid var(--line); }
   .frequency>i { display:none; }.frequency small { margin:0; font-size:12px; text-align:right; }
 }
+/* Romaji is a first-class, always-visible reading aid. */
+.inline-reading { display:inline-flex; flex-direction:column; align-items:flex-start; vertical-align:middle; max-width:100%; margin:0 .12em .2em; text-align:left; white-space:normal; }
+.reading-jp { font-family:'Noto Sans JP',sans-serif; line-height:1.8; overflow-wrap:anywhere; max-width:100%; }
+.reading-ro { display:block; font:400 13px/1.65 var(--font); color:var(--ink-2); letter-spacing:.01em; max-width:100%; overflow-wrap:anywhere; text-transform:none; }
+.reading-line { display:block; font:400 14px/1.8 var(--font); color:var(--ink-2); text-align:left; letter-spacing:.01em; white-space:normal; overflow-wrap:anywhere; }
+.reading-label { display:inline-block; margin-right:9px; font:700 9px/1.5 var(--font); text-transform:uppercase; letter-spacing:.08em; color:var(--accent); vertical-align:middle; }
+.reading-line:not(.prompt-reading) .reading-label { display:none; }
+.prompt-reading { background:var(--surface-2); padding:13px 16px; border-left:2px solid var(--accent); border-radius:0 10px 10px 0; margin:-4px 0 22px; }
+.qz-prompt { margin-bottom:14px; }
+.option-copy { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; text-align:left; }
+.option-copy .reading-line { font-size:13px; color:var(--ink-2); }
+.opt { min-height:78px; align-items:center; }
+.opt .option-text { line-height:1.8; }
+.inline-options button { min-height:72px; align-items:center; }
+.inline-options .option-copy>span[lang=ja] { font-family:'Noto Sans JP',sans-serif; }
+.inline-prompt { margin-bottom:14px; }
+.romaji-badge { cursor:default; display:inline-flex; align-items:center; gap:7px; color:var(--accent); background:var(--accent-soft); border-color:color-mix(in srgb,var(--accent) 20%,var(--line)); font-size:12px; white-space:nowrap; }
+.chapter-reading { margin:4px 0 14px!important; font-size:14px!important; color:var(--ink-2)!important; }
+.flashcard-reading { font-size:15px; line-height:1.8; color:var(--accent); text-align:center; max-width:100%; overflow-wrap:anywhere; }
+.flashcard-word { line-height:1.7; }
+.flashcard-face { gap:12px; }
+.jp .reading-ro { font-family:var(--font); }
+.eyebrow .reading-ro,.chapter-kana .reading-ro { font-size:11px; letter-spacing:.01em; }
+.era-jp .reading-ro { font-size:13px; }
+.inline-check .prompt-reading { font-size:13px; }
+.rd-body .reading-ro { font-size:13px; }
+.rd-gist .reading-ro { font-size:14px; }
+.prose table .reading-ro { font-size:12px; line-height:1.7; }
+.prose table .inline-reading { margin-inline:0; }
+.hide-romaji .romaji { display:block!important; }
+@media(max-width:760px) {
+  .reading-ro { font-size:12px; }.reading-line { font-size:13px; }.option-copy .reading-line { font-size:12px; line-height:1.8; }
+  .prompt-reading { padding:12px 13px; margin-bottom:20px; }.reading-label { font-size:9px; }
+  .opt { min-height:76px; padding-block:13px; }.inline-options button { min-height:70px; }
+  .romaji-badge { font-size:11px; }.chapter-reading { font-size:13px!important; }
+  .flashcard-face { gap:10px; padding:28px 22px 55px; }.flashcard-word { font-size:26px; }.flashcard-reading { font-size:14px; max-height:96px; overflow:auto; }
+  .rd-gist .reading-ro { font-size:13px; }.rd-body .reading-ro { font-size:12px; }
+  .era-article-body .era-jp { line-height:1.8; }
+}

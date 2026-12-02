@@ -1,6 +1,6 @@
 {
   "name":"nihongo-xi-bab13-15",
-  "version":"1.1.0",
+  "version":"1.2.0",
   "private":true,
   "type":"module",
   "scripts":{"dev":"vite","typecheck":"tsc --noEmit","build":"npm run typecheck && vite build","preview":"vite preview"},
